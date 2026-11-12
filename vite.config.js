@@ -38,9 +38,18 @@ export default defineConfig({
           ) {
             return 'vendor-react';
           }
-          // Firebase em chunk separado
-          if (id.includes('firebase')) {
+          // Firebase em chunk separado — só a biblioteca. O src/firebase.js do
+          // app NÃO pode entrar aqui: ele importa src/config/ambiente.js, que
+          // fica no app-context, e o app-context importa o vendor-firebase.
+          // Isso fecha um ciclo e quebra a carga em produção ("Cannot access
+          // 'V' before initialization" ao chamar decidirAmbiente).
+          if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
             return 'vendor-firebase';
+          }
+          // Inicialização do Firebase do app + decisão de ambiente: juntos no
+          // app-context, que já depende do vendor-firebase (sentido único).
+          if (id.includes('/src/firebase.js') || id.includes('/src/config/ambiente.js')) {
+            return 'app-context';
           }
           // Lucide icons em chunk separado
           if (id.includes('lucide-react')) {

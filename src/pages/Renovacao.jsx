@@ -93,7 +93,7 @@ export default function Renovacao() {
   // Seleção de quem deixou de ser ativo não conta
   const selecaoValida = useMemo(() => new Set([...selecionados].filter((id) => linhas.some((l) => l.id === id))), [selecionados, linhas]);
   const resumo = useMemo(() => resumoPainel(linhas, selecaoValida), [linhas, selecaoValida]);
-  const acoes = useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados: selecaoValida, students, uid: user?.uid || null });
+  const acoes = useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados: selecaoValida, students, payments, uid: user?.uid || null });
 
   if (carregando || dataLoading || renovacoes.carregando) {
     return <p className="p-6 text-su-sm text-content-muted">Carregando…</p>;
@@ -224,7 +224,7 @@ export default function Renovacao() {
         <KPI label="Selecionados" value={resumo.selecionados} format="number" accent="green"
           sub={resumo.selecionados ? `${brl(resumo.receitaCheiaSelecionados)} no ano (valor cheio)` : undefined} />
         <KPI label="Responderam" value={resumo.responderam} format="number" accent="green"
-          sub={`de ${resumo.convitesGerados} convite(s)${resumo.abriramSemResponder ? ` · ${resumo.abriramSemResponder} abriram sem responder` : ''}`}
+          sub={`${resumo.efetivadas} efetivada(s)${resumo.respondidas ? ` · ${resumo.respondidas} a efetivar` : ''}${resumo.aguardando ? ` · ${resumo.aguardando} aguardando` : ''}${resumo.abriramSemResponder ? ` · ${resumo.abriramSemResponder} abriram sem responder` : ''}`}
           actionLabel="Ver quem respondeu"
           onClick={() => { setSituacao('respondeu'); tabelaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
         <KPI label="Renovação automática" value={resumo.automaticas} format="number" accent={resumo.automaticas ? 'green' : undefined}

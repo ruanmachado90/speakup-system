@@ -21,7 +21,7 @@ import { alunosComMesmoCpf, turmasDoAluno, paraISODia } from '../utils/matricula
 import InserirEmTurmaModal from '../components/students/InserirEmTurmaModal';
 import BoletimModal from '../components/students/BoletimModal';
 import EmitirCertificadoModal from '../components/students/EmitirCertificadoModal';
-import ContratoDoAno from '../components/students/ContratoDoAno';
+import ContratoDoAno, { ANO_RENOVACAO } from '../components/students/ContratoDoAno';
 
 export const Students = ({
   students,
@@ -852,7 +852,7 @@ export const Students = ({
                   <FileMinus size={13}/> Não enviado
                 </span>
               )}
-              <ContratoDoAno studentId={s.id} cancelado={s.status === 'cancelado'} contratos={contratosAssinados} />
+              <ContratoDoAno studentId={s.id} cancelado={s.status === 'cancelado'} contratos={contratosAssinados} renovacao={s.renovacoes?.[ANO_RENOVACAO]} />
             </td>
             <td key="actions" className="px-6 py-3">
               <div className="flex items-center gap-3">

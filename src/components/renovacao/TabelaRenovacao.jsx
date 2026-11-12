@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Search, Link2, Pencil, Users, UserX, Undo2, RefreshCw, MessageCircle, Percent } from 'lucide-react';
+import { Search, Link2, Pencil, Users, UserX, Undo2, RefreshCw, MessageCircle, Percent, RotateCcw, BadgeCheck } from 'lucide-react';
 import {
   filtrarLinhas, contarPorGrupo, GRUPOS_FILTRO, contarPorSituacao, SITUACOES_FILTRO, abertoEmBR, precisaRevisar,
 } from '../../utils/renovacaoPainel';
 import { SITUACAO_CONVITE, podeAjustar, conviteComValorDoAno } from '../../utils/renovacaoEnvio';
 import { STATUS } from '../../utils/renovacao';
 import { podeDesfazerAutomatica } from '../../utils/renovacaoAutomatica';
+import { podeEfetivar, podeReabrir } from '../../utils/renovacaoEfetivacao';
 
 const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const mesAno = (ym) => (ym ? `${ym.slice(5, 7)}/${ym.slice(0, 4)}` : '');
@@ -94,10 +95,25 @@ function CelulaConvite({ l, onAcao }) {
         )}
         {c.status === STATUS.NAO_RENOVARA ? (
           <AcaoIcone rotulo="Desfazer não renovará" onClick={() => onAcao('desfazer', l)}><Undo2 size={14} aria-hidden="true" /></AcaoIcone>
-        ) : ajustavel && (
+        ) : (ajustavel || podeReabrir(c)) && (
           <AcaoIcone rotulo="Não renovará" onClick={() => onAcao('naoRenovara', l)}><UserX size={14} aria-hidden="true" /></AcaoIcone>
         )}
+        {podeReabrir(c) && !podeDesfazerAutomatica(c) && (
+          <AcaoIcone rotulo="Reabrir resposta (família quer trocar o plano)" onClick={() => onAcao('reabrir', l)}><RotateCcw size={14} aria-hidden="true" /></AcaoIcone>
+        )}
+        {podeEfetivar(c) && (
+          <button type="button" onClick={() => onAcao('efetivar', l)}
+            className="px-2 py-1 rounded-su-sm bg-accent text-white text-[11px] font-semibold flex items-center gap-1 hover:bg-accent-hover focus:outline-none focus-visible:shadow-ring-accent">
+            <BadgeCheck size={13} aria-hidden="true" /> Efetivar
+          </button>
+        )}
       </div>
+      {c.status === STATUS.EFETIVADA && c.efetivacao?.valores && (
+        <p className="text-[11px] text-content-muted tabular-nums">
+          {c.efetivacao.valores.pagamentos}× {brl(c.efetivacao.valores.valorPagamento)}
+          {c.efetivacao.canceladas?.length ? ` · ${c.efetivacao.canceladas.length} antiga(s) cancelada(s)` : ''}
+        </p>
+      )}
     </div>
   );
 }

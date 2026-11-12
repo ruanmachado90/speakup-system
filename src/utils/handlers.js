@@ -23,6 +23,7 @@ import {
 } from "./matricula";
 import { montarBaixa } from "./pagamento";
 import { registroDeTurma } from "./movimentacaoTurma";
+import { convitesACancelar } from "./renovacaoEfetivacao";
 
 // Despesas e cadastro de aluno vivem em módulos próprios; reexportados aqui
 // para manter os imports atuais.
@@ -241,9 +242,15 @@ export const handleCancelEnrollment = async (
 ) => {
   try {
     const agora = Date.now();
-    const [parcelasSnap, turmasSnap] = await Promise.all([
+    const [parcelasSnap, turmasSnap, convites] = await Promise.all([
       parcelasPendentes(id),
       getDocs(collection(db, 'turmas')),
+      // Renovação do ano seguinte: o convite em andamento (ou já efetivado) é
+      // encerrado junto. As parcelas novas já caem no cancelamento abaixo
+      // (vencem no futuro). Falha aqui não impede o cancelamento.
+      getDocs(query(col('renovacoes'), where('studentId', '==', id)))
+        .then((s) => convitesACancelar(s.docs.map((d) => ({ ref: d.ref, ...d.data() }))))
+        .catch((e) => { console.error('[cancelamento] renovações:', e); return []; }),
     ]);
     const turmas = turmasSnap.docs.map((d) => ({ id: d.id, ref: d.ref, ...d.data() }));
     const saiuDe = turmasDoAluno(turmas, id);
@@ -262,6 +269,7 @@ export const handleCancelEnrollment = async (
       cancelNote: observacao || null,
       turmasNoCancelamento: saiuDe.map((t) => ({ id: t.id, nome: t.nome || '' })),
       parcelasEmAbertoNoCancelamento: manter.length,
+      ...Object.fromEntries(convites.map((c) => [`renovacoes.${c.anoLetivo}.status`, 'cancelada'])),
       ...(saiuDe.length
         ? { historicoTurmas: arrayUnion(...saiuDe.map((t) => registroDeTurma(t, 'saida', 'cancelamento', new Date(agora)))) }
         : {}),
@@ -270,6 +278,10 @@ export const handleCancelEnrollment = async (
       const ids = alunosIdsSem(t, id);
       batch.update(t.ref, { alunosIds: ids, alunosCount: ids.length, updatedAt: new Date(agora).toISOString() });
     });
+    convites.forEach((c) => batch.update(c.ref, {
+      status: 'cancelada',
+      historico: arrayUnion({ evento: 'cancelada', motivo: 'Matrícula cancelada', em: agora }),
+    }));
     cancelar.forEach((p) => batch.update(p.ref, {
       status: 'cancelada',
       canceledAt: agora,

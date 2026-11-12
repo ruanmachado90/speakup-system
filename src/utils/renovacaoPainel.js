@@ -271,6 +271,11 @@ export function resumoPainel(linhas, selecionados = new Set()) {
     automaticas: linhas.filter(ehRenovacaoAutomatica).length,
     abriramSemResponder: linhas.filter((l) => situacaoResposta(l.convite) === 'abriu').length,
     enviadosSemAbrir: linhas.filter((l) => situacaoResposta(l.convite) === 'enviado').length,
+    // efetivação (etapa 5); respondidas + aguardando + efetivadas = responderam
+    respondidas: linhas.filter((l) => l.convite?.status === 'respondida').length,
+    aguardando: linhas.filter((l) => l.convite?.status === 'aguardando_regularizacao').length,
+    efetivadas: linhas.filter((l) => l.convite?.status === 'efetivada').length,
+    receitaContratada: linhas.reduce((s, l) => s + (l.convite?.status === 'efetivada' ? l.convite.efetivacao?.valores?.total || 0 : 0), 0),
   };
 }
 

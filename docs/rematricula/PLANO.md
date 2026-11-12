@@ -309,6 +309,8 @@ Na ficha do aluno, para quem renova pessoalmente: as mesmas escolhas, com `canal
 | 7 | **Virada para 2027** (janeiro) | Prévia e aplicação: `fee`/`installments`/`dueDate` dos renovados (com `historicoMensalidade`); lista dos não renovados para cancelamento com motivo; montagem das turmas 2027 | Executa uma vez, com prévia antes de gravar; relatórios de janeiro corretos |
 | 7b | **Conferência do desconto** (11/01/2027) | Lista de quem renovou no 12x com desconto e **não pagou a 1ª mensalidade até 10/01**; com a confirmação da secretaria, as parcelas em aberto da renovação desses alunos passam ao valor cheio (registro no histórico da renovação e em `historicoMensalidade`) | Prévia antes de gravar; quem pagou até 10/01 não é tocado; executar de novo não altera nada |
 
+**Situação (12/11/2026):** etapas 0–4 publicadas em 12/11 (campanha aberta). Etapa 5 feita: efetivação um a um (com prévia e negociação: efetivar com pendência, manter o desconto, parcelas do ano já pagas) e em lote, reabrir resposta, etiquetas em Alunos, números no painel e cancelamento de matrícula encerrando o convite; testes em `renovacaoEfetivacao.test.js` e `npm run emuladores:efetivacao` (13 casos no emulador, como secretaria). Ficaram para depois: modal de balcão (no balcão, a família responde pelo próprio link no aparelho da escola) e card no Dashboard.
+
 Calendário: etapas 0 a 5 até o início de novembro, para abrir a campanha no meio de novembro; etapa 6 entre 18 e 23/12; etapa 7 na primeira semana de janeiro.
 
 ---

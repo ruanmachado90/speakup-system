@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { FilePlus2, MessageCircle, Link2, CheckCheck, X, RefreshCw, Users } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { FilePlus2, MessageCircle, Link2, CheckCheck, X, RefreshCw, Users, BadgeCheck } from 'lucide-react';
 import {
   podeEnviar, gruposDeEnvio, linkDoConvite, csvConvites, SITUACAO_CONVITE, irmaosSemDesconto,
 } from '../../utils/renovacaoEnvio';
@@ -7,6 +7,8 @@ import FilaEnvio from './FilaEnvio';
 import { NaoRenovaraModal, AjustarValorModal, ConfirmarEnvioModal, DescontoEspecialModal } from './ConviteModais';
 import RenovacaoAutomaticaModal, { MensagensRenovacao } from './RenovacaoAutomaticaModal';
 import { podeRenovarAutomatico } from '../../utils/renovacaoAutomatica';
+import { EfetivarModal, LoteEfetivarModal, ReabrirModal } from './EfetivarModais';
+import { podeEfetivar, prepararEfetivacao } from '../../utils/renovacaoEfetivacao';
 
 const TONS_AVISO = {
   success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
@@ -55,7 +57,7 @@ function baixar(nome, conteudo) {
  * copiar, marcar enviado), ações de cada linha, modais e fila de envio.
  * Devolve { barra, onAcao, exportar, camadas } para a página montar.
  */
-export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, students, uid }) {
+export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, students, payments = [], uid }) {
   const [showToast, avisoElemento] = useAviso();
   const [modal, setModal] = useState(null); // { tipo: 'naoRenovara' | 'valor' | 'marcarEnviados', l? }
   const [fila, setFila] = useState(null);   // grupos congelados ao abrir
@@ -69,6 +71,18 @@ export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, 
   const aRevisar = enviaveis.length - prontos.length;
   const automaticos = sel.filter((l) => podeRenovarAutomatico(l.convite));
   const student = (id) => students.find((s) => s.id === id);
+  const parcelasPorAluno = useMemo(() => {
+    const mapa = new Map();
+    payments.forEach((p) => { if (p.studentId) mapa.set(p.studentId, [...(mapa.get(p.studentId) || []), p]); });
+    return mapa;
+  }, [payments]);
+  const parcelasDe = (id) => parcelasPorAluno.get(id) || [];
+  const efetivaveis = sel.filter((l) => podeEfetivar(l.convite));
+  const abrirLote = () => setModal({
+    tipo: 'lote',
+    itens: efetivaveis.map((l) => ({ l, previa: prepararEfetivacao({ convite: l.convite, campanha, student: student(l.id), parcelas: parcelasDe(l.id) }) })),
+  });
+  const efetivar = (l, opcoes = {}) => renovacoes.efetivar(l.convite.codigo, { campanha, opcoes, por: uid });
 
   const executar = async (fn, sucesso) => {
     setOcupado(true);
@@ -139,6 +153,11 @@ export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, 
       <button type="button" className={btnPri} disabled={!aberta || !prontos.length} title={avisoFechada} onClick={abrirFila}>
         <MessageCircle size={14} aria-hidden="true" /> Enviar por WhatsApp ({prontos.length})
       </button>
+      {efetivaveis.length > 0 && (
+        <button type="button" className={btnPri} disabled={ocupado} onClick={abrirLote}>
+          <BadgeCheck size={14} aria-hidden="true" /> Efetivar respondidas ({efetivaveis.length})
+        </button>
+      )}
     </>
   );
 
@@ -177,6 +196,20 @@ export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, 
       {modal?.tipo === 'mensagemAutomatica' && (
         <MensagensRenovacao campanha={campanha} onClose={fechar} titulo="Mensagem da renovação"
           itens={[{ linha: modal.l, escolha: modal.l.convite.resposta }]} />
+      )}
+      {modal?.tipo === 'efetivar' && (
+        <EfetivarModal l={modal.l} campanha={campanha} student={student(modal.l.id)} parcelas={parcelasDe(modal.l.id)} onClose={fechar}
+          onConfirmar={async (opcoes) => {
+            const previa = await efetivar(modal.l, opcoes);
+            showToast(previa.acao === 'aguardar' ? `${modal.l.nome}: aguardando regularização.` : `${modal.l.nome}: renovação efetivada (${previa.novas.length} parcela(s)).`, 'success');
+          }} />
+      )}
+      {modal?.tipo === 'lote' && (
+        <LoteEfetivarModal itens={modal.itens} onEfetivar={(l) => efetivar(l)} onClose={fechar} />
+      )}
+      {modal?.tipo === 'reabrir' && (
+        <ReabrirModal nome={modal.l.nome} onClose={fechar}
+          onConfirmar={async () => { await renovacoes.reabrir(modal.l.convite.codigo, uid); showToast(`${modal.l.nome}: resposta reaberta.`, 'success'); }} />
       )}
       {fila && (
         <FilaEnvio grupos={fila.grupos} semTelefone={fila.semTelefone} campanha={campanha} origem={origem()}

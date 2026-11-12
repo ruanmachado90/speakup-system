@@ -1,8 +1,11 @@
 import { useEffect, useState, useCallback } from 'react';
-import { arrayUnion, collection, deleteField, doc, onSnapshot, query, runTransaction, serverTimestamp, where, writeBatch } from 'firebase/firestore';
+import {
+  arrayUnion, collection, deleteField, doc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, where, writeBatch,
+} from 'firebase/firestore';
 import { db } from '../firebase';
 import { APP_ID } from '../utils/constants';
 import { gerarCodigo } from '../utils/renovacao';
+import { efetivarConvite, reabrirConvite } from '../utils/renovacaoGravacao';
 import {
   montarConvite, conviteNaoRenovara, convitePorAluno, patchEnvio, patchMensalidadeBase,
   patchNaoRenovara, patchDesfazerNaoRenovara, patchIrmao, patchIrmaoAutomatico, patchDescontoEspecial,
@@ -16,6 +19,12 @@ const refConvite = (codigo) => doc(col('renovacoes'), codigo);
 const refNota = (codigo) => doc(col('renovacoes-notas'), codigo);
 // Motivo do desconto especial (interno), separado do motivo de "não renovará".
 const refNotaDesconto = (codigo) => doc(col('renovacoes-notas'), `${codigo}-desconto`);
+// Só as funções que a transação da etapa 5 usa (mantém o pacote enxuto).
+const BANCO = {
+  fs: { arrayUnion, collection, deleteField, doc, getDocs, query, runTransaction, where },
+  db,
+  appId: APP_ID,
+};
 const LOTE = 400; // writeBatch aceita 500 operações; folga de segurança
 
 /** Escuta uma coleção do ano em tempo real; undefined enquanto carrega. */
@@ -156,6 +165,15 @@ export function useRenovacoes(ano) {
     [alterar]
   );
 
+  // Etapa 5: a transação mora em utils/renovacaoGravacao (o teste no emulador usa a mesma).
+  const efetivar = useCallback((codigo, { campanha, opcoes = {}, por }) => {
+    const convite = (convites || []).find((c) => c.codigo === codigo);
+    if (!convite) return Promise.reject(new Error('Convite não encontrado.'));
+    return efetivarConvite(BANCO, codigo, { studentId: convite.studentId, campanha, opcoes, por });
+  }, [convites]);
+
+  const reabrir = useCallback((codigo, por) => reabrirConvite(BANCO, codigo, { por }), []);
+
   return {
     convites: convites || [],
     notas: notas || [],
@@ -163,5 +181,6 @@ export function useRenovacoes(ano) {
     erro,
     gerarConvites, registrarEnvio, naoRenovaraSemConvite, marcarNaoRenovara, desfazerNaoRenovara, ajustarBase, marcarIrmao,
     renovarAutomatico, desfazerAutomatica, aplicarIrmaos, descontoEspecial,
+    efetivar, reabrir,
   };
 }

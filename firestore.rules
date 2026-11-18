@@ -103,11 +103,42 @@ service cloud.firestore {
     }
 
     // ── Avaliações e notas ────────────────────────────────────────────────
+    // 06/11/2026: professor só grava nota/prova de turma DELE. "Dele" =
+    // turmas/{turmaId}.professorId igual ao professorId da conta (users/{uid},
+    // gravado pelo admin no botão "Vincular contas" da página Professores —
+    // nome não serve: "Barbara Dias" na conta × "Bárbara Dias" no cadastro).
+    // Admin e secretaria gravam em qualquer turma. A turma do documento não
+    // muda numa atualização. Leitura continua para toda a equipe.
+    function isProfessorDaTurma(turmaId) {
+      let conta = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let turma = /databases/$(database)/documents/turmas/$(turmaId);
+      return isNotAnonymous()
+        && turmaId is string
+        && conta.role == 'professor'
+        && conta.get('professorId', null) is string
+        && exists(turma)
+        && get(turma).data.get('professorId', null) == conta.professorId;
+    }
+    function podeGravarDaTurma() {
+      return isAdminOrSecretaria() || isProfessorDaTurma(request.resource.data.turmaId);
+    }
+    function podeAlterarDaTurma() {
+      return isAdminOrSecretaria() || (
+        isProfessorDaTurma(resource.data.turmaId)
+        && request.resource.data.turmaId == resource.data.turmaId
+      );
+    }
     match /avaliacoes/{docId} {
-      allow read, write: if isEquipe();
+      allow read: if isEquipe();
+      allow create: if podeGravarDaTurma();
+      allow update: if podeAlterarDaTurma();
+      allow delete: if isAdminOrSecretaria() || isProfessorDaTurma(resource.data.turmaId);
     }
     match /grades/{docId} {
-      allow read, write: if isEquipe();
+      allow read: if isEquipe();
+      allow create: if podeGravarDaTurma();
+      allow update: if podeAlterarDaTurma();
+      allow delete: if isAdminOrSecretaria() || isProfessorDaTurma(resource.data.turmaId);
     }
 
     // ── Recados dos professores para coordenação ──────────────────────────

@@ -1,4 +1,5 @@
 import { formatDate } from './formatters';
+import { escaparHtml as e } from './escaparHtml';
 
 /**
  * Print dashboard with all stats and charts
@@ -221,27 +222,27 @@ export const printDashboard = ({
           <div class="kpi-accent blue"></div>
           <div class="kpi-content">
             <div class="kpi-label">Alunos Ativos</div>
-            <div class="kpi-value">${stats.students || 0}</div>
+            <div class="kpi-value">${e(stats.students || 0)}</div>
           </div>
         </div>
         <div class="kpi-card">
           <div class="kpi-accent green"></div>
           <div class="kpi-content">
             <div class="kpi-label">Matrículas</div>
-            <div class="kpi-value">${stats.registrations || 0}</div>
+            <div class="kpi-value">${e(stats.registrations || 0)}</div>
           </div>
         </div>
         <div class="kpi-card">
           <div class="kpi-accent red"></div>
           <div class="kpi-content">
             <div class="kpi-label">Cancelamentos</div>
-            <div class="kpi-value">${stats.cancellations || 0}</div>
+            <div class="kpi-value">${e(stats.cancellations || 0)}</div>
           </div>
         </div>
         <div class="kpi-card">
           <div class="kpi-content">
             <div class="kpi-label">Inadimplência</div>
-            <div class="kpi-value warn">${stats.inadimplenciaPercent || 0}%</div>
+            <div class="kpi-value warn">${e(stats.inadimplenciaPercent || 0)}%</div>
           </div>
         </div>
       </div>
@@ -262,7 +263,7 @@ export const printDashboard = ({
             <tbody>
               ${monthlyData.labels.map((label, i) => `
                 <tr>
-                  <td><strong>${label}</strong></td>
+                  <td><strong>${e(label)}</strong></td>
                   <td>R$ ${Number(monthlyData.planned[i] || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
                   <td>R$ ${Number(monthlyData.paid[i] || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
                   <td style="color: ${(monthlyData.paid[i] - monthlyData.planned[i]) >= 0 ? '#10b981' : '#ef4444'}">
@@ -289,7 +290,7 @@ export const printDashboard = ({
             <tbody>
               ${monthlyData.labels.map((label, i) => `
                 <tr>
-                  <td><strong>${label}</strong></td>
+                  <td><strong>${e(label)}</strong></td>
                   <td style="color: ${monthlyData.profit[i] >= 0 ? '#10b981' : '#ef4444'}">
                     R$ ${Number(monthlyData.profit[i] || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                   </td>
@@ -313,8 +314,8 @@ export const printDashboard = ({
           <tbody>
             ${teacherStats.map(item => `
               <tr>
-                <td><strong>${item.teacher}</strong></td>
-                <td><span class="teacher-count">${item.count}</span></td>
+                <td><strong>${e(item.teacher)}</strong></td>
+                <td><span class="teacher-count">${e(item.count)}</span></td>
                 <td><strong>R$ ${Number(item.revenue || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></td>
               </tr>
             `).join('')}
@@ -337,8 +338,8 @@ export const printDashboard = ({
             <tbody>
               ${filteredExpenses.map(x => `
                 <tr>
-                  <td><strong>${x.description}</strong></td>
-                  <td>${x.category}</td>
+                  <td><strong>${e(x.description)}</strong></td>
+                  <td>${e(x.category)}</td>
                   <td>${x.date ? new Date(x.date).toLocaleDateString('pt-BR') : '-'}</td>
                   <td><strong>R$ ${Number(x.value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></td>
                 </tr>
@@ -382,12 +383,12 @@ export const printFicha = (student, payments) => {
     const valPaid = p.valuePaid ? `R$ ${Number(p.valuePaid).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '-';
     return `
       <tr>
-        <td style="padding:6px;border:1px solid #e5e7eb">${p.installmentNum}</td>
-        <td style="padding:6px;border:1px solid #e5e7eb">${due}</td>
+        <td style="padding:6px;border:1px solid #e5e7eb">${e(p.installmentNum)}</td>
+        <td style="padding:6px;border:1px solid #e5e7eb">${e(due)}</td>
         <td style="padding:6px;border:1px solid #e5e7eb">${val}</td>
         <td style="padding:6px;border:1px solid #e5e7eb">${valPaid}</td>
-        <td style="padding:6px;border:1px solid #e5e7eb">${p.status}</td>
-        <td style="padding:6px;border:1px solid #e5e7eb">${p.month}/${p.year}</td>
+        <td style="padding:6px;border:1px solid #e5e7eb">${e(p.status)}</td>
+        <td style="padding:6px;border:1px solid #e5e7eb">${e(p.month)}/${e(p.year)}</td>
       </tr>`;
   }).join('');
 
@@ -396,7 +397,7 @@ export const printFicha = (student, payments) => {
     <html>
       <head>
         <meta charset="utf-8">
-        <title>Ficha - ${student.name}</title>
+        <title>Ficha - ${e(student.name)}</title>
         <style>
           body{font-family:Arial,Helvetica,sans-serif;padding:20px;color:#0f172a}
           .box{border:1px solid #e5e7eb;padding:12px;border-radius:8px;margin-bottom:12px}
@@ -410,14 +411,14 @@ export const printFicha = (student, payments) => {
           <div style="flex:1;margin-right:16px">
             <h1 style="margin:0 0 8px 0">Ficha de Matrícula</h1>
             <div class="box">
-              <p style="margin:4px 0"><strong>Nome:</strong> ${student.name}</p>
-              <p style="margin:4px 0"><strong>CPF:</strong> ${student.cpf || '-'}</p>
-              <p style="margin:4px 0"><strong>Contato:</strong> ${student.contact || '-'}</p>
-              <p style="margin:4px 0"><strong>Curso:</strong> ${student.course || '-'}</p>
-              <p style="margin:4px 0"><strong>Professor:</strong> ${student.teacher || '-'}</p>
+              <p style="margin:4px 0"><strong>Nome:</strong> ${e(student.name)}</p>
+              <p style="margin:4px 0"><strong>CPF:</strong> ${e(student.cpf || '-')}</p>
+              <p style="margin:4px 0"><strong>Contato:</strong> ${e(student.contact || '-')}</p>
+              <p style="margin:4px 0"><strong>Curso:</strong> ${e(student.course || '-')}</p>
+              <p style="margin:4px 0"><strong>Professor:</strong> ${e(student.teacher || '-')}</p>
               <p style="margin:4px 0"><strong>Mensalidade:</strong> R$ ${Number(student.fee||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}</p>
-              <p style="margin:4px 0"><strong>Parcelas:</strong> ${student.installments || 12}</p>
-              <p style="margin:4px 0"><strong>Data de início:</strong> ${student.startDate || '-'}</p>
+              <p style="margin:4px 0"><strong>Parcelas:</strong> ${e(student.installments || 12)}</p>
+              <p style="margin:4px 0"><strong>Data de início:</strong> ${e(student.startDate || '-')}</p>
             </div>
           </div>
           <div style="width:200px;text-align:center">

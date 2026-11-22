@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { X, CheckCircle, XCircle, AlertCircle, Download, Calendar } from 'lucide-react';
 import { isAulaRealizada } from '../utils/aulas';
 import { turmasDoHistorico, MOTIVOS_TURMA } from '../utils/movimentacaoTurma';
+import { escaparHtml as e } from '../utils/escaparHtml';
 
 const dataBR = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
@@ -69,8 +70,8 @@ export default function FrequenciaAlunoModal({ aluno, aulas, turma: turmaAtual, 
         : '<span style="color:#9ca3af">—</span>';
       return `<tr>
         <td style="color:#9ca3af;font-size:10px;text-align:center;padding:8px 10px;width:32px">${i + 1}</td>
-        <td style="font-family:var(--f1);font-weight:600;color:#111827;white-space:nowrap;padding:8px 10px;width:82px">${dataFmt}</td>
-        <td style="color:#6b7280;padding:8px 10px;font-size:11px">${aula.conteudo || '—'}</td>
+        <td style="font-family:var(--f1);font-weight:600;color:#111827;white-space:nowrap;padding:8px 10px;width:82px">${e(dataFmt)}</td>
+        <td style="color:#6b7280;padding:8px 10px;font-size:11px">${e(aula.conteudo || '—')}</td>
         <td style="padding:8px 10px;width:110px">${badge}</td>
       </tr>`;
     }).join('');
@@ -80,7 +81,7 @@ export default function FrequenciaAlunoModal({ aluno, aulas, turma: turmaAtual, 
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>Frequência — ${nomeAluno}</title>
+<title>Frequência — ${e(nomeAluno)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--B:#0e48fe;--B06:rgba(14,72,254,0.06);--B10:rgba(14,72,254,0.10);--wh:#fff;--bd:rgba(0,0,0,0.07);--t1:#111827;--t2:#6b7280;--th:#9ca3af;--pg:#edf2f8;--f1:'Manrope',sans-serif;--f2:'Source Sans 3',sans-serif}
@@ -145,28 +146,28 @@ tr:last-child td{border-bottom:none}
   </div>
   <div class="body">
     <h1 class="pg-title">RELATÓRIO DE FREQUÊNCIA</h1>
-    <div class="pg-sub"><span class="pg-sub-dot"></span>${ano} &bull; ${turma?.nome || ''}</div>
+    <div class="pg-sub"><span class="pg-sub-dot"></span>${e(ano)} &bull; ${e(turma?.nome || '')}</div>
     ${lowFreq ? `<div class="alert-bar">⚠ Frequência abaixo de 75%. Aluno em risco de reprovação por faltas.</div>` : ''}
     <div class="stud">
-      <div class="stud-av">${iniciais}</div>
+      <div class="stud-av">${e(iniciais)}</div>
       <div class="stud-info">
-        <div class="stud-name">${nomeAluno}</div>
-        <div class="stud-meta"><span>Aluno(a)</span> &nbsp;•&nbsp; ${ano}</div>
+        <div class="stud-name">${e(nomeAluno)}</div>
+        <div class="stud-meta"><span>Aluno(a)</span> &nbsp;•&nbsp; ${e(ano)}</div>
       </div>
       <div class="div-v"></div>
       <div class="ic-col">
         <div class="ic-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></div>
-        <div><div class="ic-lbl">Turma</div><div class="ic-val">${turma?.nome || '—'}</div></div>
+        <div><div class="ic-lbl">Turma</div><div class="ic-val">${e(turma?.nome || '—')}</div></div>
       </div>
       <div class="div-v"></div>
       <div class="ic-col">
         <div class="ic-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 12 17 16 21"/></svg></div>
-        <div><div class="ic-lbl">Nível</div><div class="ic-val">${turma?.nivel || '—'}</div></div>
+        <div><div class="ic-lbl">Nível</div><div class="ic-val">${e(turma?.nivel || '—')}</div></div>
       </div>
       <div class="div-v"></div>
       <div class="ic-col">
         <div class="ic-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
-        <div><div class="ic-lbl">Professor(a)</div><div class="ic-val">${turma?.professor || '—'}</div></div>
+        <div><div class="ic-lbl">Professor(a)</div><div class="ic-val">${e(turma?.professor || '—')}</div></div>
       </div>
     </div>
     <div class="main-g">

@@ -12,6 +12,7 @@ import { useConfirm } from '../hooks/useConfirm';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import FrequenciaAlunoModal from '../components/FrequenciaAlunoModal';
 import { buildBoletimHTML, abrirBoletimEmNovaAba } from '../utils/boletimPagina';
+import { escaparHtml } from '../utils/escaparHtml';
 import { ConfirmarMatriculaModal, ReativarMatriculaModal, CancelarMatriculaModal } from '../components/students/MatriculaModals';
 import { confirmarPreCadastro, descartarPreCadastro } from '../utils/handlers';
 import { colocarAlunoNaTurma } from '../utils/handlersTurmas';
@@ -305,7 +306,7 @@ export const Students = ({
             <div class="stat-label">Alunos Ativos</div>
           </div>
           <div class="stat">
-            <div class="stat-value">${teacherFilter !== 'all' ? `Filtro: ${nomeProfessorFiltro}` : 'Todos'}</div>
+            <div class="stat-value">${teacherFilter !== 'all' ? `Filtro: ${escaparHtml(nomeProfessorFiltro)}` : 'Todos'}</div>
             <div class="stat-label">Filtro Aplicado</div>
           </div>
         </div>
@@ -321,8 +322,8 @@ export const Students = ({
           <tbody>
             ${activeStudentsList.map(student => `
               <tr>
-                <td class="student-name">${student.name || '-'}</td>
-                <td class="responsible">${student.responsibleName || '-'}</td>
+                <td class="student-name">${escaparHtml(student.name || '-')}</td>
+                <td class="responsible">${escaparHtml(student.responsibleName || '-')}</td>
                 <td class="mensalidade">R$ ${Number(student.monthlyFee || 0).toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
               </tr>
             `).join('')}

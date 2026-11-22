@@ -151,7 +151,8 @@ describe('escapeHtml', () => {
 
   it('converte valores não-string para string antes de escapar', () => {
     expect(escapeHtml(42)).toBe('42');
-    expect(escapeHtml(null)).toBe('null');
+    expect(escapeHtml(null)).toBe('');
+    expect(escapeHtml(undefined)).toBe('');
   });
 
   it('retorna string vazia para entrada vazia', () => {

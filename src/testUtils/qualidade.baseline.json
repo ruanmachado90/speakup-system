@@ -49,11 +49,11 @@
     "src/pages/AIManager.jsx": 638,
     "src/pages/Finance.jsx": 979,
     "src/pages/ProfessorDashboard.jsx": 1757,
-    "src/pages/Students.jsx": 1019,
+    "src/pages/Students.jsx": 1020,
     "src/pages/Turmas.jsx": 694,
     "src/pages/Vendas.jsx": 1575,
     "src/utils/aiUtils.js": 638,
-    "src/utils/export.js": 803,
+    "src/utils/export.js": 804,
     "src/utils/handlers.js": 644,
     "src/utils/reportKPIs.js": 1369
   }

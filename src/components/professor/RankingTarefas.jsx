@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Printer } from 'lucide-react';
 import { abrirJanelaImpressao } from '../../utils/janelaImpressao';
+import { escaparHtml } from '../../utils/escaparHtml';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -59,12 +60,12 @@ export function RankingTarefas({ turma, aulas, alunos, onClose }) {
     const mesLabel = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
     const blockHtml = (blocks) => blocks.map(b => {
       const bg = b.tarefa === 'feito' ? '#10b981' : b.tarefa === 'incompleto' ? '#fbbf24' : '#f87171';
-      return `<div title="${b.dataLabel}" style="width:26px;height:26px;background:${bg};border-radius:5px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;margin:2px;color:white;line-height:1;font-size:7px;font-weight:bold">
-        <span>${b.dia}</span><span>${b.mes}</span>
+      return `<div title="${escaparHtml(b.dataLabel)}" style="width:26px;height:26px;background:${bg};border-radius:5px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;margin:2px;color:white;line-height:1;font-size:7px;font-weight:bold">
+        <span>${escaparHtml(b.dia)}</span><span>${escaparHtml(b.mes)}</span>
       </div>`;
     }).join('');
     abrirJanelaImpressao(`<!DOCTYPE html><html><head><meta charset="utf-8"/>
-      <title>Ranking de Tarefas — ${turma.nome}</title>
+      <title>Ranking de Tarefas — ${escaparHtml(turma.nome)}</title>
       <style>
         *{box-sizing:border-box;margin:0;padding:0}
         body{font-family:Arial,sans-serif;font-size:13px;color:#0f172a;padding:24px;max-width:620px;margin:0 auto}
@@ -83,7 +84,7 @@ export function RankingTarefas({ turma, aulas, alunos, onClose }) {
       </style>
     </head><body>
       <h1>📚 Ranking de Tarefas</h1>
-      <p class="sub">${turma.nome}${turma.nivel ? ' • ' + turma.nivel : ''} — ${mesLabel}</p>
+      <p class="sub">${escaparHtml(turma.nome)}${turma.nivel ? ' • ' + escaparHtml(turma.nivel) : ''} — ${mesLabel}</p>
       <div class="legend">
         <span><span class="dot" style="background:#10b981"></span>Tarefa feita</span>
         <span><span class="dot" style="background:#fbbf24"></span>Incompleto</span>
@@ -94,14 +95,14 @@ export function RankingTarefas({ turma, aulas, alunos, onClose }) {
         return `<div class="card">
           <div class="header">
             <span class="pos">${i < 3 ? medals[i] : `<span style="color:#94a3b8;font-size:13px">${i+1}°</span>`}</span>
-            <span class="nome">${a.nome}</span>
+            <span class="nome">${escaparHtml(a.nome)}</span>
             <span class="pct" style="color:${color}">${a.pct}%</span>
             <span class="cnt">${a.feitas}/${a.total} aulas</span>
           </div>
           <div class="blocks">${blockHtml(a.xpBlocks)}</div>
         </div>`;
       }).join('')}
-      <p class="footer">SpeakUp English Academy • ${turma.nome} • ${new Date().toLocaleDateString('pt-BR')}</p>
+      <p class="footer">SpeakUp English Academy • ${escaparHtml(turma.nome)} • ${new Date().toLocaleDateString('pt-BR')}</p>
     </body></html>`, { delay: 300 });
   };
 

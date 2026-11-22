@@ -1,5 +1,6 @@
 import { Printer, X, User, Calendar } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils';
+import { htmlRelatorioCancelamentos } from '../../utils/relatoriosDashboard';
 
 export default function CancellationsModal({ isOpen, onClose, students, professores, dashboardRange }) {
   if (!isOpen) return null;
@@ -10,62 +11,7 @@ export default function CancellationsModal({ isOpen, onClose, students, professo
     (professores || []).find((p) => p.id === student.professorId)?.nome || student.teacher;
 
   const printCancellations = () => {
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8">
-        <title>Relatório de Cancelamentos - SpeakUp</title>
-        <style>
-          * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family: Arial, sans-serif; padding: 20px; color: #000; font-size: 11px; }
-          .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #000; padding-bottom: 10px; }
-          .logo { font-size: 18px; font-weight: bold; margin-bottom: 5px; }
-          .subtitle { font-size: 10px; margin-top: 3px; }
-          .info-box { margin-bottom: 15px; font-size: 10px; }
-          .info-row { margin-bottom: 3px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-          th { text-align: left; padding: 6px 4px; border-bottom: 1px solid #000; font-size: 10px; font-weight: bold; }
-          td { padding: 5px 4px; border-bottom: 1px solid #ddd; font-size: 10px; vertical-align: top; }
-          .footer { text-align: center; margin-top: 20px; padding-top: 10px; border-top: 1px solid #000; font-size: 9px; }
-          @media print { body { padding: 10px; } tr { page-break-inside: avoid; } }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="logo">SpeakUp English Language Academy</div>
-          <div class="subtitle">Relatório de Cancelamentos - ${dashboardRange === 'month' ? 'Mês Atual' : 'Ano Atual'}</div>
-          <div class="subtitle">Gerado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}</div>
-        </div>
-        <div class="info-box">
-          <div class="info-row"><strong>Total de Cancelamentos:</strong> ${students.length}</div>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Nome</th><th>Responsável</th><th>Cancelamento</th>
-              <th>Professor</th><th>Curso</th><th>Mensalidade</th><th>Telefone</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${students.map(student => `<tr>
-              <td><strong>${student.name || '---'}</strong></td>
-              <td>${student.responsibleName || '-'}</td>
-              <td>${formatDate(student.cancelDate)}</td>
-              <td>${nomeProfessor(student) || '-'}</td>
-              <td>${student.course || '-'}</td>
-              <td>${formatCurrency(Number(student.fee || 0))}</td>
-              <td>${student.responsiblePhone || student.phone || '-'}</td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
-        <div class="footer">
-          <p>SpeakUp English Language Academy - Cataguases/MG</p>
-          <p>Total de ${students.length} cancelamento${students.length !== 1 ? 's' : ''}</p>
-        </div>
-        <script>window.onload = function(){ window.print(); setTimeout(()=>window.close(), 200); };</script>
-      </body>
-      </html>`;
+    const html = htmlRelatorioCancelamentos({ students, dashboardRange, nomeProfessor });
     const w = window.open('', '_blank', 'width=900,height=700');
     w.document.write(html);
     w.document.close();

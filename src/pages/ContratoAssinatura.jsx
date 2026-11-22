@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import ReCAPTCHA from 'react-google-recaptcha';
 import { enviarContratoPorEmail } from '../utils/email';
 import { gerarContratoPDF } from '../utils/contrato';
+import { escaparHtml } from '../utils/escaparHtml';
 import { useParams } from 'react-router-dom';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -9,15 +10,7 @@ import { APP_ID } from '../utils/constants';
 
 const RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
 
-function escapeHtml(str) {
-  if (str == null) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
+const escapeHtml = escaparHtml;
 
 function formatarCpf(valor) {
   const numeros = valor.replace(/\D/g, '').slice(0, 11);
@@ -53,7 +46,7 @@ const contratoHtml = (aluno, aceitou, assinatura) => {
       <p><strong>CONTRATANTE:</strong> ${contratanteName} • CPF: ${contratanteCpf} • Contato: ${contratanteContact}</p>
       <p><strong>ALUNO:</strong> ${alunoName}</p>
       <p><strong>CURSO / PROFESSOR:</strong> ${alunoCourse} / ${alunoTeacher}</p>
-      <p><strong>Mensalidade:</strong> R$ ${Number(aluno?.fee||0).toLocaleString('pt-BR',{minimumFractionDigits:2})} • <strong>Parcelas:</strong> ${aluno?.installments || 12} • <strong>Vencimento:</strong> dia ${vencimento}</p>
+      <p><strong>Mensalidade:</strong> R$ ${Number(aluno?.fee||0).toLocaleString('pt-BR',{minimumFractionDigits:2})} • <strong>Parcelas:</strong> ${escapeHtml(aluno?.installments || 12)} • <strong>Vencimento:</strong> dia ${vencimento}</p>
       <p><strong>CONTRATADA:</strong> SpeakUp English Language Academy, pessoa jurídica de direito privado, inscrita no CNPJ sob o n.º 28.649.636/0001-88, sediada na Praça Governador Valadares, 119, Centro - Cataguases, MG.</p>
     </div>
     <div style="margin-top: 8px;">

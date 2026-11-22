@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import { CATEGORIAS, calcularConceito } from '../../hooks/useNotas';
+import { escaparHtml as e, textoParaScript } from '../../utils/escaparHtml';
 
 // ── Modal: card de nota para responsáveis ────────────────────────────────────
 export default function BoletimModal({ aluno, totalFinal, conceito, medias, turma, semestre, professorNome, onClose }) {
@@ -63,7 +64,7 @@ export default function BoletimModal({ aluno, totalFinal, conceito, medias, turm
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Boletim — ${aluno.name}</title>
+<title>Boletim — ${e(aluno.name)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
@@ -212,7 +213,7 @@ body{display:flex;align-items:flex-start;justify-content:center;padding:16px;min
       <div class="hdr-sep"></div>
       <div>
         <div class="hdr-title">Boletim Semestral</div>
-        <div class="hdr-sub">${semestreFmt} &nbsp;·&nbsp; Ano letivo ${ano}</div>
+        <div class="hdr-sub">${e(semestreFmt)} &nbsp;·&nbsp; Ano letivo ${e(ano)}</div>
       </div>
     </div>
     <div class="doc-badge">
@@ -223,22 +224,22 @@ body{display:flex;align-items:flex-start;justify-content:center;padding:16px;min
 
   <!-- Faixa do aluno -->
   <div class="stud">
-    <div class="stud-av">${iniciais}</div>
+    <div class="stud-av">${e(iniciais)}</div>
     <div class="stud-info">
-      <div class="stud-name">${aluno.name}</div>
-      <div class="stud-meta">Aluno(a) &nbsp;·&nbsp; ${semestreFmt}</div>
+      <div class="stud-name">${e(aluno.name)}</div>
+      <div class="stud-meta">Aluno(a) &nbsp;·&nbsp; ${e(semestreFmt)}</div>
     </div>
     <div class="dv"></div>
     <div class="ic-col">
-      <div><div class="ic-lbl">Turma</div><div class="ic-val">${turmaDisplay}</div></div>
+      <div><div class="ic-lbl">Turma</div><div class="ic-val">${e(turmaDisplay)}</div></div>
     </div>
     <div class="dv"></div>
     <div class="ic-col">
-      <div><div class="ic-lbl">Nível</div><div class="ic-val">${nivelDisplay}</div></div>
+      <div><div class="ic-lbl">Nível</div><div class="ic-val">${e(nivelDisplay)}</div></div>
     </div>
     <div class="dv"></div>
     <div class="ic-col">
-      <div><div class="ic-lbl">Professor(a)</div><div class="ic-val">${professorDisplay}</div></div>
+      <div><div class="ic-lbl">Professor(a)</div><div class="ic-val">${e(professorDisplay)}</div></div>
     </div>
   </div>
 
@@ -322,8 +323,8 @@ body{display:flex;align-items:flex-start;justify-content:center;padding:16px;min
         <div class="sigs">
           <div class="sig-c">
             <div class="sig-role">Professor(a)</div>
-            <div class="sig-cur">${professorDisplay}</div>
-            <div class="sig-nm">${professorDisplay}</div>
+            <div class="sig-cur">${e(professorDisplay)}</div>
+            <div class="sig-nm">${e(professorDisplay)}</div>
           </div>
           <div class="sig-c">
             <div class="sig-role">Responsável</div>
@@ -370,7 +371,7 @@ function baixarPng() {
     logging: false,
   }).then(function(canvas) {
     var link = document.createElement('a');
-    link.download = 'boletim-${aluno.name.replace(/\\s+/g, '-').toLowerCase()}.png';
+    link.download = ${textoParaScript(`boletim-${String(aluno.name || '').replace(/\s+/g, '-').toLowerCase()}.png`)};
     link.href = canvas.toDataURL('image/png');
     link.click();
     btn.classList.remove('loading');

@@ -175,32 +175,32 @@ export function buildBoletimBody({ student, turmaInfo, notas, total1, total2, to
   </div>
   <div class="title-area">
     <div class="boletim-title">Boletim Semestral</div>
-    <div class="boletim-subtitle">${etapaLabel} &nbsp;•&nbsp; ${anoAtual}</div>
+    <div class="boletim-subtitle">${esc(etapaLabel)} &nbsp;•&nbsp; ${esc(anoAtual)}</div>
   </div>
   <div class="header-right">
     <div class="h-label">Ano Letivo</div>
-    <div class="h-val">${anoAtual}</div>
+    <div class="h-val">${esc(anoAtual)}</div>
   </div>
 </div>
 <div class="student-card">
   <div class="avatar-wrap">
-    <div class="avatar">${initials}</div>
-    <div><div class="sname">${esc(student.name)}</div><div class="smeta">Aluno(a) &nbsp;•&nbsp; Ano letivo ${anoAtual}</div></div>
+    <div class="avatar">${esc(initials)}</div>
+    <div><div class="sname">${esc(student.name)}</div><div class="smeta">Aluno(a) &nbsp;•&nbsp; Ano letivo ${esc(anoAtual)}</div></div>
   </div>
   <div class="divider"></div>
   <div class="info-col" style="padding:0 14px">
     <div class="info-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></div>
-    <div><div class="col-label">Turma</div><div class="col-value">${turmaLabel}</div></div>
+    <div><div class="col-label">Turma</div><div class="col-value">${esc(turmaLabel)}</div></div>
   </div>
   <div class="divider"></div>
   <div class="info-col" style="padding:0 14px">
     <div class="info-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 12 17 16 21"/></svg></div>
-    <div><div class="col-label">Nível</div><div class="col-value">${nivelLabel}</div></div>
+    <div><div class="col-label">Nível</div><div class="col-value">${esc(nivelLabel)}</div></div>
   </div>
   <div class="divider"></div>
   <div class="info-col" style="padding:0 0 0 14px">
     <div class="info-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
-    <div><div class="col-label">Professor(a)</div><div class="col-value">${professorLabel}</div></div>
+    <div><div class="col-label">Professor(a)</div><div class="col-value">${esc(professorLabel)}</div></div>
   </div>
 </div>
 <div class="main-grid">
@@ -264,7 +264,7 @@ export function buildBoletimBody({ student, turmaInfo, notas, total1, total2, to
   <div class="sig-col">
     <div class="sig-role">Professor(a)</div>
     <div class="sig-line"></div>
-    <div class="sig-name">${professorLabel}</div>
+    <div class="sig-name">${esc(professorLabel)}</div>
   </div>
   <div class="sig-col">
     <div class="sig-role">Coordenação</div>
@@ -288,7 +288,7 @@ export function buildBoletimLoteHTML(itemsParams, tituloDoc = 'Boletins da turma
     .join('\n');
   return `<!DOCTYPE html><html lang="pt-BR"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${tituloDoc}</title>
+<title>${esc(tituloDoc)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>${STYLE}
 html,body{background:#d6dde8}</style></head><body>

@@ -1,73 +1,12 @@
 import { Printer, X, User, Calendar, CheckCircle, Clock, XCircle } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils';
+import { htmlRelatorioMatriculas } from '../../utils/relatoriosDashboard';
 
 export default function RegistrationsModal({ isOpen, onClose, students, dashboardRange }) {
   if (!isOpen) return null;
 
   const printRegistrations = () => {
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8">
-        <title>Relatório de Matrículas - SpeakUp</title>
-        <style>
-          * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family: Arial, sans-serif; padding: 20px; color: #000; font-size: 11px; }
-          .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #000; padding-bottom: 10px; }
-          .logo { font-size: 18px; font-weight: bold; margin-bottom: 5px; }
-          .subtitle { font-size: 10px; margin-top: 3px; }
-          .info-box { margin-bottom: 15px; font-size: 10px; }
-          .info-row { margin-bottom: 3px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-          th { text-align: left; padding: 6px 4px; border-bottom: 1px solid #000; font-size: 10px; font-weight: bold; }
-          td { padding: 5px 4px; border-bottom: 1px solid #ddd; font-size: 10px; vertical-align: top; }
-          .footer { text-align: center; margin-top: 20px; padding-top: 10px; border-top: 1px solid #000; font-size: 9px; }
-          @media print { body { padding: 10px; } tr { page-break-inside: avoid; } }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="logo">SpeakUp English Language Academy</div>
-          <div class="subtitle">Relatório de Novas Matrículas - ${dashboardRange === 'month' ? 'Mês Atual' : 'Ano Atual'}</div>
-          <div class="subtitle">Gerado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}</div>
-        </div>
-        <div class="info-box">
-          <div class="info-row"><strong>Total de Matrículas:</strong> ${students.length}</div>
-          <div class="info-row"><strong>Receita Estimada:</strong> ${formatCurrency(students.reduce((acc, s) => acc + Number(s.fee || 0), 0))}</div>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Nome</th><th>Responsável</th><th>Matrícula</th>
-              <th>Curso</th><th>Mensalidade</th><th>Status</th><th>Vencimento</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${students.map(student => {
-              const statusText =
-                student.paymentStatus === 'Pago' ? 'Pago' :
-                student.paymentStatus === 'Sem pagamento' ? 'Sem Cobrança' :
-                (student.firstPayment?.dueDate && new Date(student.firstPayment.dueDate) < new Date()) ? 'Vencido' : 'Pendente';
-              return `<tr>
-                <td><strong>${student.name}</strong></td>
-                <td>${student.responsibleName || '-'}</td>
-                <td>${formatDate(student.matriculaDate)}</td>
-                <td>${student.course || '-'}</td>
-                <td>${formatCurrency(Number(student.fee || 0))}</td>
-                <td>${statusText}</td>
-                <td>${student.firstPayment ? formatDate(student.firstPayment.dueDate) : '-'}</td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>
-        <div class="footer">
-          <p>SpeakUp English Language Academy - Cataguases/MG</p>
-          <p>Total de ${students.length} matrícula${students.length !== 1 ? 's' : ''}</p>
-        </div>
-        <script>window.onload = function(){ window.print(); setTimeout(()=>window.close(), 200); };</script>
-      </body>
-      </html>`;
+    const html = htmlRelatorioMatriculas({ students, dashboardRange });
     const w = window.open('', '_blank', 'width=900,height=700');
     w.document.write(html);
     w.document.close();

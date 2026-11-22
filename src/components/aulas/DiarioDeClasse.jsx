@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { BookOpen, Printer } from 'lucide-react';
 import { secondaryBtnCls, theadCls } from './estilos';
+import { escaparHtml } from '../../utils/escaparHtml';
 
 // ── Diário de Classe ───────────────────────────────────────────────────────
 export default function DiarioDeClasse({ turmaInfo, aulasMes, mesLabel }) {
@@ -53,7 +54,7 @@ export default function DiarioDeClasse({ turmaInfo, aulasMes, mesLabel }) {
     const content = printRef.current.innerHTML;
     const win = window.open('', '_blank');
     win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/>
-      <title>Diário de Classe — ${turmaInfo?.nome} — ${mesLabel}</title>
+      <title>Diário de Classe — ${escaparHtml(turmaInfo?.nome)} — ${escaparHtml(mesLabel)}</title>
       <style>
         *{box-sizing:border-box;margin:0;padding:0}
         body{font-family:Arial,sans-serif;font-size:11px;color:#0f172a;padding:16px}

@@ -1,3 +1,5 @@
+import { escaparHtml as e } from './escaparHtml';
+
 const DIAS_PT = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 
 function fmtData(iso) {
@@ -41,8 +43,8 @@ function cardAula(aula) {
       <div style="padding:14px 16px;display:flex;align-items:center;gap:12px;">
         <div style="background:#0e48fe;color:#fff;border-radius:8px;padding:8px;font-size:16px;">📖</div>
         <div>
-          <div style="font-weight:700;color:#1e293b;font-size:14px;">${fmtData(aula.data)} — ${aula.turmaNome}</div>
-          <span style="background:${bg};color:${cor};font-size:11px;padding:2px 8px;border-radius:20px;font-weight:600;">${emoji} ${label}</span>
+          <div style="font-weight:700;color:#1e293b;font-size:14px;">${e(fmtData(aula.data))} — ${e(aula.turmaNome)}</div>
+          <span style="background:${bg};color:${cor};font-size:11px;padding:2px 8px;border-radius:20px;font-weight:600;">${emoji} ${e(label)}</span>
         </div>
       </div>
     </div>`;
@@ -69,7 +71,7 @@ function cardAula(aula) {
       ${aula.chamadas.map(c => {
         const [bg, cor, emoji] = cores[c.status] || ['#f8fafc','#64748b','—'];
         return `<div style="background:${bg};border-radius:6px;padding:4px 10px;display:flex;justify-content:space-between;margin-bottom:3px;font-size:12px;">
-          <span>${c.alunoNome}</span><span style="color:${cor};font-weight:600;">${emoji}</span>
+          <span>${e(c.alunoNome)}</span><span style="color:${cor};font-weight:600;">${emoji}</span>
         </div>`;
       }).join('')}
     </div>` : '';
@@ -79,15 +81,15 @@ function cardAula(aula) {
     <div style="padding:14px 16px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:12px;">
       <div style="background:#0e48fe;color:#fff;border-radius:8px;padding:8px;font-size:16px;">📖</div>
       <div>
-        <div style="font-weight:700;color:#1e293b;font-size:14px;">${fmtData(aula.data)} — ${aula.turmaNome}</div>
-        <div style="color:#64748b;font-size:12px;margin-top:2px;">${conteudo}</div>
+        <div style="font-weight:700;color:#1e293b;font-size:14px;">${e(fmtData(aula.data))} — ${e(aula.turmaNome)}</div>
+        <div style="color:#64748b;font-size:12px;margin-top:2px;">${e(conteudo)}</div>
       </div>
     </div>
     <div style="padding:14px 16px;">
       <table style="width:100%;font-size:13px;border-collapse:collapse;">
-        <tr><td style="color:#64748b;padding:3px 0;width:120px;">📖 Conteúdo</td><td style="padding:3px 0;font-weight:500;">${conteudo}</td></tr>
-        <tr><td style="color:#7c3aed;padding:3px 0;">📝 Homework</td><td style="padding:3px 0;font-weight:500;color:#7c3aed;">${homework}</td></tr>
-        <tr><td style="color:#64748b;padding:3px 0;">💬 Observações</td><td style="padding:3px 0;">${obs}</td></tr>
+        <tr><td style="color:#64748b;padding:3px 0;width:120px;">📖 Conteúdo</td><td style="padding:3px 0;font-weight:500;">${e(conteudo)}</td></tr>
+        <tr><td style="color:#7c3aed;padding:3px 0;">📝 Homework</td><td style="padding:3px 0;font-weight:500;color:#7c3aed;">${e(homework)}</td></tr>
+        <tr><td style="color:#64748b;padding:3px 0;">💬 Observações</td><td style="padding:3px 0;">${e(obs)}</td></tr>
         <tr><td style="color:#16a34a;padding:3px 0;">✅ Presentes</td><td style="padding:3px 0;font-weight:600;color:#16a34a;">${presentes}</td></tr>
         <tr><td style="color:#dc2626;padding:3px 0;">❌ Faltas</td><td style="padding:3px 0;font-weight:600;color:#dc2626;">${faltas}</td></tr>
         ${justifRow}
@@ -113,7 +115,7 @@ function gerarHTMLRelatorio(aulas, segunda, domingo, professor) {
         <div style="margin-bottom:24px;">
           <div style="font-size:13px;font-weight:700;color:#0e48fe;text-transform:uppercase;
                       letter-spacing:.8px;padding:6px 0;border-bottom:2px solid #0e48fe;margin-bottom:12px;">
-            ${diaSemana(data)}, ${fmtData(data)}
+            ${diaSemana(data)}, ${e(fmtData(data))}
           </div>
           ${porDia[data].map(cardAula).join('')}
         </div>`).join('')
@@ -131,7 +133,7 @@ function gerarHTMLRelatorio(aulas, segunda, domingo, professor) {
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Relatório Semanal — ${professor}</title></head>
+<title>Relatório Semanal — ${e(professor)}</title></head>
 <body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,sans-serif;">
   <div style="max-width:640px;margin:24px auto;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.08);">
     <div style="background:#0e48fe;padding:24px 28px;display:flex;align-items:center;justify-content:space-between;">
@@ -141,11 +143,11 @@ function gerarHTMLRelatorio(aulas, segunda, domingo, professor) {
       </div>
       <div style="text-align:right;">
         <div style="color:#fff;font-weight:700;font-size:15px;">📋 Resumo Semanal</div>
-        <div style="color:#93c5fd;font-size:12px;margin-top:2px;">${periodo}</div>
+        <div style="color:#93c5fd;font-size:12px;margin-top:2px;">${e(periodo)}</div>
       </div>
     </div>
     <div style="background:#eff6ff;padding:12px 28px;border-bottom:1px solid #dbeafe;">
-      <span style="font-size:13px;color:#1d4ed8;font-weight:600;">👤 Professor: ${professor}</span>
+      <span style="font-size:13px;color:#1d4ed8;font-weight:600;">👤 Professor: ${e(professor)}</span>
     </div>
     <div style="padding:24px 28px;">${corpo}</div>
     <div style="background:#f8fafc;padding:16px 28px;border-top:1px solid #e2e8f0;text-align:center;font-size:11px;color:#94a3b8;">

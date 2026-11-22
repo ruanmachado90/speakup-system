@@ -25,7 +25,7 @@ function showToastMsg(message, type) {
   const t = type || 'info';
   const el = document.createElement('div');
   el.className = 'fixed top-4 right-4 ' + (bgMap[t] || bgMap.info) + ' text-white px-4 py-3 rounded-lg shadow-lg z-[100] flex items-center gap-2 transition-opacity';
-  el.innerHTML = '<span>' + (iconMap[t] || '') + '</span><span>' + message + '</span>';
+  [iconMap[t] || '', message ?? ''].forEach(function(texto) { const s = document.createElement('span'); s.textContent = String(texto); el.appendChild(s); }); // textContent: a mensagem pode trazer nome de turma/aluno
   document.body.appendChild(el);
   setTimeout(function() {
     el.style.opacity = '0';

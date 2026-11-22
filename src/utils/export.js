@@ -1,4 +1,5 @@
 import { formatCurrency, formatDate } from './formatters';
+import { escaparHtml as e } from './escaparHtml';
 
 /** Dados do aluno/responsável de uma parcela, para os relatórios financeiros. */
 const infoAluno = (payment, students = []) => {
@@ -101,11 +102,11 @@ export const exportToExcel = (expenses, filename = 'despesas') => {
   expenses.forEach(expense => {
     html += `
       <tr>
-        <td>${expense.description || ''}</td>
-        <td>${expense.category || ''}</td>
+        <td>${e(expense.description || '')}</td>
+        <td>${e(expense.category || '')}</td>
         <td>${formatDate(expense.date)}</td>
         <td class="currency">${formatCurrency(expense.value)}</td>
-        <td>${expense.paymentMethod || 'Não especificado'}</td>
+        <td>${e(expense.paymentMethod || 'Não especificado')}</td>
       </tr>
     `;
   });
@@ -197,7 +198,7 @@ export const printExpenses = (expenses, period = '') => {
       </head>
       <body>
         <h2>Relatório de Despesas</h2>
-        <p class="period">${period ? period : ''} - Gerado em: ${new Date().toLocaleString('pt-BR')}</p>
+        <p class="period">${e(period || '')} - Gerado em: ${new Date().toLocaleString('pt-BR')}</p>
         <table>
           <thead>
             <tr>
@@ -214,11 +215,11 @@ export const printExpenses = (expenses, period = '') => {
   expenses.forEach(expense => {
     html += `
       <tr>
-        <td>${expense.description || ''}</td>
-        <td>${expense.category || ''}</td>
+        <td>${e(expense.description || '')}</td>
+        <td>${e(expense.category || '')}</td>
         <td>${formatDate(expense.date)}</td>
         <td class="currency">${formatCurrency(expense.value)}</td>
-        <td>${expense.paymentMethod || 'Não especificado'}</td>
+        <td>${e(expense.paymentMethod || 'Não especificado')}</td>
       </tr>
     `;
   });
@@ -384,15 +385,15 @@ export const exportPaymentsToExcel = (payments, students, filename = 'financeiro
     
     html += `
       <tr class="${statusClass}">
-        <td>${name}</td>
-        <td>${responsible}</td>
+        <td>${e(name)}</td>
+        <td>${e(responsible)}</td>
         <td class="currency">${formatCurrency(Number(payment.valuePlanned || 0))}</td>
         <td class="currency">${payment.valuePaid ? formatCurrency(Number(payment.valuePaid)) : ''}</td>
         <td>${formatDate(payment.dueDate)}</td>
         <td>${payment.paymentDate ? formatDate(payment.paymentDate) : ''}</td>
-        <td>${payment.status || 'Pendente'}</td>
-        <td>${payment.paymentMethod || ''}</td>
-        <td>${payment.bank || ''}</td>
+        <td>${e(payment.status || 'Pendente')}</td>
+        <td>${e(payment.paymentMethod || '')}</td>
+        <td>${e(payment.bank || '')}</td>
       </tr>
     `;
   });
@@ -644,7 +645,7 @@ export const printPayments = (payments, students, period = '') => {
         <div class="container">
           <div class="header">
             <h2>Relatório Financeiro - SpeakUp English School</h2>
-            <p class="period">${period ? period : ''} | Gerado em: ${new Date().toLocaleString('pt-BR')}</p>
+            <p class="period">${e(period || '')} | Gerado em: ${new Date().toLocaleString('pt-BR')}</p>
           </div>
           
           <div class="summary-grid">
@@ -677,7 +678,7 @@ export const printPayments = (payments, students, period = '') => {
     .forEach(([method, total]) => {
       html += `
               <div class="analytics-item">
-                <span>${method}</span>
+                <span>${e(method)}</span>
                 <span class="currency">${formatCurrency(total)}</span>
               </div>
       `;
@@ -701,7 +702,7 @@ export const printPayments = (payments, students, period = '') => {
       .forEach(([bank, total]) => {
         html += `
               <div class="analytics-item">
-                <span>${bank}</span>
+                <span>${e(bank)}</span>
                 <span class="currency">${formatCurrency(total)}</span>
               </div>
         `;
@@ -764,17 +765,17 @@ export const printPayments = (payments, students, period = '') => {
 
     html += `
       <tr class="${statusClass}">
-        <td class="col-aluno">${name}</td>
-        <td class="col-cpf">${cpf}</td>
-        <td class="col-resp">${responsible}</td>
-        <td class="col-cpf">${responsibleCpf}</td>
+        <td class="col-aluno">${e(name)}</td>
+        <td class="col-cpf">${e(cpf)}</td>
+        <td class="col-resp">${e(responsible)}</td>
+        <td class="col-cpf">${e(responsibleCpf)}</td>
         <td class="col-valor currency">${formatCurrency(Number(payment.valuePlanned || 0))}</td>
         <td class="col-valor currency">${payment.valuePaid ? formatCurrency(Number(payment.valuePaid)) : '-'}</td>
         <td class="col-data">${formatDate(payment.dueDate)}</td>
         <td class="col-data">${payment.paymentDate ? formatDate(payment.paymentDate) : '-'}</td>
-        <td class="col-status">${statusText}</td>
-        <td class="col-forma">${payment.paymentMethod || '-'}</td>
-        <td class="col-banco">${payment.bank || '-'}</td>
+        <td class="col-status">${e(statusText)}</td>
+        <td class="col-forma">${e(payment.paymentMethod || '-')}</td>
+        <td class="col-banco">${e(payment.bank || '-')}</td>
       </tr>
     `;
   });

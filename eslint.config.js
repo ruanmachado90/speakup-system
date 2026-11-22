@@ -24,6 +24,19 @@ export default defineConfig([
     },
     rules: {
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Segurança (XSS, etapa 1): HTML montado em string só com escaparHtml()
+      // em todo valor interpolado (src/utils/escaparHtml.js). O aviso fica
+      // para lembrar de conferir; os usos atuais já foram revisados.
+      'no-restricted-syntax': ['warn',
+        {
+          selector: "CallExpression[callee.property.name='write'][callee.object.property.name='document']",
+          message: 'document.write: escape todo valor interpolado com escaparHtml() (src/utils/escaparHtml.js).',
+        },
+        {
+          selector: "AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/]",
+          message: 'innerHTML/outerHTML: prefira textContent/createElement; se precisar de HTML, escape com escaparHtml().',
+        },
+      ],
     },
   },
   {

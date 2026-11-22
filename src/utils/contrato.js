@@ -10,6 +10,7 @@ import {
   BRAND, EMPRESA, MARGIN, PAGE_W, PAGE_H, CONTENT_W,
   hex, nomeArquivo, carregarLogo, desenharCabecalho, desenharRodapePagina,
 } from './timbre';
+import { escaparHtml } from './escaparHtml';
 
 const MM_PER_PT = 0.352778;
 
@@ -124,7 +125,6 @@ export function quadroDaRenovacao(r) {
   ];
 }
 
-const escaparHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
 
 /** Contrato da renovação em HTML simples, para a cópia por e-mail. */
 export function htmlDoContratoRenovacao(r) {

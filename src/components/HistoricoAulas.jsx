@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { baixarRelatorioSemanal } from '../utils/relatorioSemanal';
 import { abrirJanelaImpressao } from '../utils/janelaImpressao';
+import { escaparHtml } from '../utils/escaparHtml';
 import { useConfirm } from '../hooks/useConfirm';
 import ConfirmDialog from './ui/ConfirmDialog';
 
@@ -309,17 +310,17 @@ export default function HistoricoAulas({ aulas, turmas, onClose, onDeleteAula, o
         <div class="aula-card">
           <div class="aula-header">
             <strong>${formatDate(aula.data)}</strong>
-            <span>${aula.turmaNome || ''}</span>
-            <span>${aula.horario || ''}</span>
+            <span>${escaparHtml(aula.turmaNome || '')}</span>
+            <span>${escaparHtml(aula.horario || '')}</span>
           </div>
-          ${aula.conteudo ? `<p class="field"><span>Conteúdo:</span> ${aula.conteudo}</p>` : ''}
-          ${aula.homework ? `<p class="field homework"><span>Homework:</span> ${aula.homework}</p>` : ''}
-          ${aula.observacoes ? `<p class="field"><span>Obs:</span> ${aula.observacoes}</p>` : ''}
+          ${aula.conteudo ? `<p class="field"><span>Conteúdo:</span> ${escaparHtml(aula.conteudo)}</p>` : ''}
+          ${aula.homework ? `<p class="field homework"><span>Homework:</span> ${escaparHtml(aula.homework)}</p>` : ''}
+          ${aula.observacoes ? `<p class="field"><span>Obs:</span> ${escaparHtml(aula.observacoes)}</p>` : ''}
           <div class="chamada-grid">
             ${(aula.chamadas || []).map((c) => `
-              <div class="chamada-item ${c.status}">
-                <span>${c.alunoNome}</span>
-                <span class="status-badge">${statusLabel[c.status]}</span>
+              <div class="chamada-item ${escaparHtml(c.status)}">
+                <span>${escaparHtml(c.alunoNome)}</span>
+                <span class="status-badge">${escaparHtml(statusLabel[c.status])}</span>
               </div>
             `).join('')}
           </div>
@@ -335,7 +336,7 @@ export default function HistoricoAulas({ aulas, turmas, onClose, onDeleteAula, o
       <html>
       <head>
         <meta charset="utf-8">
-        <title>Histórico de Aulas - ${turmaNome}</title>
+        <title>Histórico de Aulas - ${escaparHtml(turmaNome)}</title>
         <style>
           * { box-sizing: border-box; margin: 0; padding: 0; }
           body { font-family: Arial, sans-serif; font-size: 9px; color: #1e293b; }
@@ -369,7 +370,7 @@ export default function HistoricoAulas({ aulas, turmas, onClose, onDeleteAula, o
           <img src="https://www.speakupcataguases.com/wp-content/uploads/2025/11/logo-speakup-brancal-1.png" alt="SpeakUp" />
           <div class="page-header-right">
             <div class="report-title">Histórico de Aulas</div>
-            <div class="report-sub">${turmaNome} &nbsp;·&nbsp; ${aulasFiltradas.length} aula(s) &nbsp;·&nbsp; ${new Date().toLocaleDateString('pt-BR')}</div>
+            <div class="report-sub">${escaparHtml(turmaNome)} &nbsp;·&nbsp; ${aulasFiltradas.length} aula(s) &nbsp;·&nbsp; ${new Date().toLocaleDateString('pt-BR')}</div>
           </div>
         </div>
         <div class="content">

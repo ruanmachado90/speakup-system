@@ -94,6 +94,7 @@ export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, 
       aluno: l.nome, responsavel: l.responsavel, telefone: l.telefone, curso: l.curso,
       mensalidadeAtual: l.convite.mensalidadeAtualCentavos, mensalidadeNova: l.convite.mensalidadeNovaCentavos,
       status: (SITUACAO_CONVITE[l.convite.status] || [l.convite.status])[0],
+      plano: l.resposta?.plano, forma: l.resposta?.forma, dia: l.resposta?.dia, respondidaEm: l.resposta?.respondidaEmBR,
       link: linkDoConvite(origem(), l.convite.codigo),
     }))));
   };

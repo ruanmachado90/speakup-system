@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import { Settings2, Info, Download, LayoutList, BookOpen, AlertTriangle } from 'lucide-react';
 import { db } from '../firebase';
@@ -7,7 +7,7 @@ import { useData } from '../context/DataContext';
 import { useAuthContext } from '../context/AuthContext';
 import { useCampanhaRenovacao } from '../hooks/useCampanhaRenovacao';
 import { useRenovacoes } from '../hooks/useRenovacoes';
-import { montarLinhas, resumoPainel } from '../utils/renovacaoPainel';
+import { montarLinhas, resumoPainel, resumoResposta } from '../utils/renovacaoPainel';
 import { convitePorAluno } from '../utils/renovacaoEnvio';
 import { CAMPANHA_PADRAO_2027 } from '../config/renovacao';
 import TabelaRenovacao from '../components/renovacao/TabelaRenovacao';
@@ -52,6 +52,8 @@ export default function Renovacao() {
   const [aba, setAba] = useState(lerAba);
   const [configurando, setConfigurando] = useState(false);
   const [criando, setCriando] = useState(false);
+  const [situacao, setSituacao] = useState('todas'); // filtro "Resposta" da tabela
+  const tabelaRef = useRef(null);
   const ehAdmin = role === 'admin';
   const quem = user?.email || user?.uid || null;
 
@@ -78,7 +80,12 @@ export default function Renovacao() {
     const notas = new Map(renovacoes.notas.map((n) => [n.codigo, n]));
     return montarLinhas({ students, payments, turmas, campanha }).map((l) => {
       const convite = convites.get(l.id) || null;
-      return { ...l, convite, nota: convite ? notas.get(convite.codigo) || null : null };
+      return {
+        ...l,
+        convite,
+        nota: convite ? notas.get(convite.codigo) || null : null,
+        resposta: resumoResposta(convite, campanha),
+      };
     });
   }, [students, payments, turmas, campanha, renovacoes.convites, renovacoes.notas]);
   // Seleção de quem deixou de ser ativo não conta
@@ -212,13 +219,18 @@ export default function Renovacao() {
           sub={`${resumo.convitesGerados} gerado(s)${resumo.naoRenovam ? ` · ${resumo.naoRenovam} não renova(m)` : ''}`} />
         <KPI label="Selecionados" value={resumo.selecionados} format="number" accent="green"
           sub={resumo.selecionados ? `${brl(resumo.receitaCheiaSelecionados)} no ano (valor cheio)` : undefined} />
-        <KPI label={`Contrato vai até ${ANO}`} value={resumo.contratoInvadeAno} format="number" />
+        <KPI label="Responderam" value={resumo.responderam} format="number" accent="green"
+          sub={`de ${resumo.convitesGerados} convite(s)${resumo.abriramSemResponder ? ` · ${resumo.abriramSemResponder} abriram sem responder` : ''}`}
+          actionLabel="Ver quem respondeu"
+          onClick={() => { setSituacao('respondeu'); tabelaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
         <KPI label="Com parcela vencida" value={resumo.comPendencia} format="number" accent={resumo.comPendencia ? 'red' : undefined} />
         <KPI label="Revisar valor" value={resumo.revisarValor} format="number" accent={resumo.revisarValor ? 'yellow' : undefined} />
       </div>
 
-      <TabelaRenovacao linhas={linhas} selecionados={selecaoValida} setSelecionados={setSelecionados} anoLetivo={ANO}
-        acoesSelecao={acoes.barra} onAcao={acoes.onAcao} />
+      <div ref={tabelaRef} className="scroll-mt-4">
+        <TabelaRenovacao linhas={linhas} selecionados={selecaoValida} setSelecionados={setSelecionados} anoLetivo={ANO}
+          acoesSelecao={acoes.barra} onAcao={acoes.onAcao} situacao={situacao} setSituacao={setSituacao} />
+      </div>
       </div>
       )}
 

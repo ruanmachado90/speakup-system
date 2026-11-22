@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Search, Link2, Pencil, Users, UserX, Undo2 } from 'lucide-react';
-import { filtrarLinhas, contarPorGrupo, GRUPOS_FILTRO } from '../../utils/renovacaoPainel';
+import {
+  filtrarLinhas, contarPorGrupo, GRUPOS_FILTRO, contarPorSituacao, SITUACOES_FILTRO, abertoEmBR,
+} from '../../utils/renovacaoPainel';
 import { SITUACAO_CONVITE, podeAjustar } from '../../utils/renovacaoEnvio';
 import { STATUS } from '../../utils/renovacao';
 
@@ -51,6 +53,16 @@ function CelulaConvite({ l, onAcao }) {
         <Etiqueta tom={tom} title={l.nota ? `Motivo: ${l.nota.motivo}${l.nota.observacao ? ` (${l.nota.observacao})` : ''}` : undefined}>{rotulo}</Etiqueta>
         {c.enviosQtd > 1 && <span className="text-[11px] text-content-muted tabular-nums">{c.enviosQtd} envios</span>}
       </div>
+      {l.resposta ? (
+        <p className="text-[11px] leading-snug text-content-body">
+          <strong className="font-semibold">{l.resposta.plano}</strong>
+          {l.resposta.forma && ` · ${l.resposta.forma}`}
+          {l.resposta.dia && ` · dia ${l.resposta.dia}`}
+          {l.resposta.respondidaEmBR && <span className="block text-content-muted">respondeu em {l.resposta.respondidaEmBR}</span>}
+        </p>
+      ) : c.status === STATUS.ABERTA && abertoEmBR(c) && (
+        <p className="text-[11px] text-content-muted">abriu em {abertoEmBR(c)}</p>
+      )}
       <div className="flex flex-wrap gap-1">
         {c.status !== STATUS.NAO_RENOVARA && (
           <AcaoIcone rotulo="Copiar link" onClick={() => onAcao('copiar', l)}><Link2 size={14} aria-hidden="true" /></AcaoIcone>
@@ -76,16 +88,20 @@ function CelulaConvite({ l, onAcao }) {
  * Lista de alunos ativos com seleção e a situação do convite de cada um.
  * Quem grava é a página (onAcao); aqui só exibe e repassa.
  */
-export default function TabelaRenovacao({ linhas, selecionados, setSelecionados, anoLetivo, acoesSelecao, onAcao }) {
+export default function TabelaRenovacao({ linhas, selecionados, setSelecionados, anoLetivo, acoesSelecao, onAcao, situacao, setSituacao }) {
   const [busca, setBusca] = useState('');
   const [grupo, setGrupo] = useState('todos');
-  const [marcadores, setMarcadores] = useState({ soPendencia: false, soRevisar: false, soContrato: false, soSemConvite: false, soSelecionados: false });
+  const [marcadores, setMarcadores] = useState({ soPendencia: false, soRevisar: false, soContrato: false, soSelecionados: false });
 
   const contagem = useMemo(() => contarPorGrupo(linhas), [linhas]);
-  const visiveis = useMemo(
-    () => filtrarLinhas(linhas, { busca, grupo, ...marcadores, selecionados }),
-    [linhas, busca, grupo, marcadores, selecionados]
-  );
+  const porSituacao = useMemo(() => contarPorSituacao(linhas), [linhas]);
+  const visiveis = useMemo(() => {
+    const lista = filtrarLinhas(linhas, { busca, grupo, situacao, ...marcadores, selecionados });
+    // Em "Responderam", a resposta mais recente primeiro
+    return situacao === 'respondeu'
+      ? [...lista].sort((a, b) => (b.resposta?.respondidaEm || 0) - (a.resposta?.respondidaEm || 0))
+      : lista;
+  }, [linhas, busca, grupo, situacao, marcadores, selecionados]);
   const todosVisiveisMarcados = visiveis.length > 0 && visiveis.every((l) => selecionados.has(l.id));
 
   const alterar = (ids, marcar) => setSelecionados((atual) => {
@@ -118,12 +134,20 @@ export default function TabelaRenovacao({ linhas, selecionados, setSelecionados,
           ))}
         </div>
 
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Resposta da família">
+          <span className="text-su-xs font-semibold uppercase tracking-wide text-content-muted mr-1">Resposta</span>
+          {SITUACOES_FILTRO.filter((s) => s.id === 'todas' || porSituacao[s.id]).map((s) => (
+            <button key={s.id} type="button" aria-pressed={situacao === s.id} onClick={() => setSituacao(s.id)} className={chipCls(situacao === s.id)}>
+              {s.rotulo} <span className="opacity-75 tabular-nums">{porSituacao[s.id] || 0}</span>
+            </button>
+          ))}
+        </div>
+
         <div className="flex flex-wrap gap-2" role="group" aria-label="Marcadores">
           {[
             ['soPendencia', 'Com parcela vencida'],
             ['soRevisar', 'Revisar valor'],
             ['soContrato', `Contrato vai até ${anoLetivo}`],
-            ['soSemConvite', 'Sem convite'],
             ['soSelecionados', 'Só os selecionados'],
           ].map(([k, rotulo]) => (
             <button key={k} type="button" aria-pressed={marcadores[k]} onClick={() => alternarMarcador(k)} className={chipCls(marcadores[k])}>{rotulo}</button>

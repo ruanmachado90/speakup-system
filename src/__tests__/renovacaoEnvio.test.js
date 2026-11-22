@@ -190,6 +190,12 @@ describe('planilha', () => {
       mensalidadeAtual: 18900, mensalidadeNova: 20223, status: 'Enviado', link: linkDoConvite('https://g', 'abc'),
     }]);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
-    expect(csv).toContain('"Alice; Teste";Marina;(32) 9;KIDS;189,00;202,23;Enviado;https://g/renovar/abc');
+    expect(csv).toContain('"Alice; Teste";Marina;(32) 9;KIDS;189,00;202,23;Enviado;;;;;https://g/renovar/abc');
+    const respondido = csvConvites([{
+      aluno: 'Bia', responsavel: 'Ana', telefone: '', curso: 'TEENS', mensalidadeAtual: 20000, mensalidadeNova: 21400,
+      status: 'Respondido', plano: '12 parcelas', forma: 'PIX', dia: 10, respondidaEm: '18/11/2026', link: 'x',
+    }]);
+    expect(respondido).toContain('Plano escolhido;Pagamento;Vencimento;Respondido em;Link');
+    expect(respondido).toContain('Respondido;12 parcelas;PIX;dia 10;18/11/2026;x');
   });
 });

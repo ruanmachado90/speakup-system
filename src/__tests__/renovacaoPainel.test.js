@@ -1,4 +1,7 @@
-import { montarLinhas, filtrarLinhas, contarPorGrupo, resumoPainel, validarCampanha } from '../utils/renovacaoPainel';
+import {
+  montarLinhas, filtrarLinhas, contarPorGrupo, resumoPainel, validarCampanha,
+  situacaoResposta, contarPorSituacao, resumoResposta, emMs, abertoEmBR,
+} from '../utils/renovacaoPainel';
 import { montarDadosFicticios } from '../../scripts/emulador/dadosFicticios';
 import { CAMPANHA_PADRAO_2027 } from '../config/renovacao';
 
@@ -79,6 +82,47 @@ describe('filtros e indicadores', () => {
     expect(r.selecionados).toBe(2);
     expect(r.receitaCheiaSelecionados).toBe((20223 + 22363) * 12);
     expect(r.kidsTeens).toBe(linhas.filter((l) => l.grupo === 'kids' || l.grupo === 'teens').length);
+  });
+});
+
+describe('respostas das famílias', () => {
+  // 18/11/2026 15h em Brasília
+  const em = Date.UTC(2026, 10, 18, 18, 0);
+  const comConvite = (id, convite) => ({ ...linha(id), convite });
+  const amostra = [
+    comConvite('al-01', { status: 'respondida', resposta: { planoId: '12x', formaPagamento: 'PIX', diaVencimento: 10, respondidaEm: { seconds: em / 1000 } } }),
+    comConvite('al-02', { status: 'efetivada', resposta: { planoId: 'avista', formaPagamento: 'Boleto', diaVencimento: 5, respondidaEm: em } }),
+    comConvite('al-03', { status: 'aguardando_regularizacao', resposta: { planoId: 'semestral' } }),
+    comConvite('al-04', { status: 'aberta', abertaEm: { toMillis: () => em } }),
+    comConvite('al-05', { status: 'enviada', enviosQtd: 1 }),
+    comConvite('al-06', { status: 'gerada' }),
+    comConvite('al-07', { status: 'nao_renovara' }),
+    comConvite('al-08', { status: 'expirada' }),
+    { ...linha('al-09'), convite: null },
+  ];
+
+  it('situação: respondida, aguardando e efetivada contam como "respondeu"', () => {
+    expect(amostra.map((l) => situacaoResposta(l.convite))).toEqual([
+      'respondeu', 'respondeu', 'respondeu', 'abriu', 'enviado', 'nao_enviado', 'nao_renova', 'outros', 'sem_convite',
+    ]);
+  });
+
+  it('contagem por situação, filtro e resumo do topo', () => {
+    expect(contarPorSituacao(amostra)).toMatchObject({ todas: 9, respondeu: 3, abriu: 1, enviado: 1, nao_enviado: 1, sem_convite: 1 });
+    expect(filtrarLinhas(amostra, { situacao: 'respondeu' }).map((l) => l.id)).toEqual(['al-01', 'al-02', 'al-03']);
+    expect(filtrarLinhas(amostra, { situacao: 'todas' })).toHaveLength(9);
+    expect(resumoPainel(amostra)).toMatchObject({ responderam: 3, abriramSemResponder: 1, enviadosSemAbrir: 1 });
+  });
+
+  it('resumo da resposta usa o rótulo do plano e o dia de Brasília', () => {
+    expect(resumoResposta(amostra[0].convite, campanha)).toEqual({
+      plano: '12 parcelas', forma: 'PIX', dia: 10, respondidaEm: em, respondidaEmBR: '18/11/2026',
+    });
+    expect(resumoResposta(amostra[2].convite, campanha)).toMatchObject({ plano: 'Semestralidade', respondidaEmBR: null });
+    expect(resumoResposta(amostra[3].convite, campanha)).toBeNull();
+    expect(resumoResposta({ resposta: { planoId: 'sumiu' } }, campanha).plano).toBe('sumiu');
+    expect(abertoEmBR(amostra[3].convite)).toBe('18/11/2026');
+    expect(emMs(undefined)).toBeNull();
   });
 });
 

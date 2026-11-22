@@ -77,14 +77,84 @@ export const GRUPOS_FILTRO = [
   { id: 'sem_curso', rotulo: 'Sem curso' },
 ];
 
+// ── Respostas das famílias ─────────────────────────────────────────────────
+
+/**
+ * Em que pé está a família, do ponto de vista da secretaria. Respondida,
+ * aguardando regularização e efetivada contam como "respondeu".
+ */
+export function situacaoResposta(convite) {
+  switch (convite?.status) {
+    case undefined: return 'sem_convite';
+    case 'gerada': return 'nao_enviado';
+    case 'enviada': return 'enviado';
+    case 'aberta': return 'abriu';
+    case 'respondida':
+    case 'aguardando_regularizacao':
+    case 'efetivada': return 'respondeu';
+    case 'nao_renovara': return 'nao_renova';
+    default: return 'outros'; // expirada, cancelada
+  }
+}
+
+export const SITUACOES_FILTRO = [
+  { id: 'todas', rotulo: 'Todas' },
+  { id: 'respondeu', rotulo: 'Responderam' },
+  { id: 'abriu', rotulo: 'Abriram, sem resposta' },
+  { id: 'enviado', rotulo: 'Enviado, não abriram' },
+  { id: 'nao_enviado', rotulo: 'Gerado, não enviado' },
+  { id: 'sem_convite', rotulo: 'Sem convite' },
+  { id: 'nao_renova', rotulo: 'Não renovam' },
+  { id: 'outros', rotulo: 'Expirados/cancelados' },
+];
+
+/** Contagem por situação de resposta (para os chips). */
+export const contarPorSituacao = (linhas) => linhas.reduce((acc, l) => {
+  const s = situacaoResposta(l.convite);
+  return { ...acc, [s]: (acc[s] || 0) + 1, todas: (acc.todas || 0) + 1 };
+}, {});
+
+/** ms de um horário do Firestore (Timestamp, {seconds}) ou número. */
+export function emMs(v) {
+  if (v == null) return null;
+  if (typeof v === 'number') return v;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (typeof v.seconds === 'number') return v.seconds * 1000;
+  return null;
+}
+
+const diaBR = (ms) => (ms == null ? null : new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }));
+
+/**
+ * O que a família escolheu, pronto para a tela e a planilha; null se ainda
+ * não respondeu. `plano` usa o rótulo da campanha (cai no id se sumiu).
+ */
+export function resumoResposta(convite, campanha) {
+  const r = convite?.resposta;
+  if (!r) return null;
+  const plano = (campanha?.planos || []).find((p) => p.id === r.planoId);
+  const ms = emMs(r.respondidaEm);
+  return {
+    plano: plano?.rotulo || r.planoId || '',
+    forma: r.formaPagamento || '',
+    dia: r.diaVencimento || null,
+    respondidaEm: ms,
+    respondidaEmBR: diaBR(ms),
+  };
+}
+
+/** Dia (dd/mm/aaaa) em que a família abriu o link, se abriu. */
+export const abertoEmBR = (convite) => diaBR(emMs(convite?.abertaEm));
+
 /**
  * @param {Array} linhas
- * @param {{ busca?, grupo?, soPendencia?, soRevisar?, soContrato?, soSelecionados?, selecionados? }} f
+ * @param {{ busca?, grupo?, situacao?, soPendencia?, soRevisar?, soContrato?, soSelecionados?, selecionados? }} f
  */
 export function filtrarLinhas(linhas, f = {}) {
   const termos = normalizar(f.busca).split(/\s+/).filter(Boolean);
   return linhas.filter((l) => {
     if (f.grupo && f.grupo !== 'todos' && l.grupo !== f.grupo) return false;
+    if (f.situacao && f.situacao !== 'todas' && situacaoResposta(l.convite) !== f.situacao) return false;
     if (f.soPendencia && !l.pendencia.quantidade) return false;
     if (f.soRevisar && !l.revisarValor) return false;
     if (f.soContrato && !l.contratoInvadeAno) return false;
@@ -119,6 +189,10 @@ export function resumoPainel(linhas, selecionados = new Set()) {
     convitesGerados: linhas.filter((l) => l.convite && l.convite.status !== 'nao_renovara').length,
     convitesEnviados: linhas.filter((l) => l.convite?.enviosQtd > 0).length,
     naoRenovam: linhas.filter((l) => l.convite?.status === 'nao_renovara').length,
+    // respostas das famílias (pedido da secretaria, 21/11)
+    responderam: linhas.filter((l) => situacaoResposta(l.convite) === 'respondeu').length,
+    abriramSemResponder: linhas.filter((l) => situacaoResposta(l.convite) === 'abriu').length,
+    enviadosSemAbrir: linhas.filter((l) => situacaoResposta(l.convite) === 'enviado').length,
   };
 }
 

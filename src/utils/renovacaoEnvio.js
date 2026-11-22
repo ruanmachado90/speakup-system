@@ -224,12 +224,15 @@ const celula = (v) => {
 
 /** CSV para o Excel em português (separador ";" e BOM para os acentos). */
 export function csvConvites(linhas) {
-  const cab = ['Aluno', 'Responsável', 'Telefone', 'Curso', 'Mensalidade atual', 'Mensalidade nova', 'Status', 'Link'];
+  const cab = ['Aluno', 'Responsável', 'Telefone', 'Curso', 'Mensalidade atual', 'Mensalidade nova', 'Status',
+    'Plano escolhido', 'Pagamento', 'Vencimento', 'Respondido em', 'Link'];
   const corpo = linhas.map((l) => [
     l.aluno, l.responsavel, l.telefone, l.curso,
     (l.mensalidadeAtual / 100).toFixed(2).replace('.', ','),
     (l.mensalidadeNova / 100).toFixed(2).replace('.', ','),
-    l.status, l.link,
+    l.status,
+    l.plano || '', l.forma || '', l.dia ? `dia ${l.dia}` : '', l.respondidaEm || '',
+    l.link,
   ].map(celula).join(';'));
   const BOM = String.fromCharCode(0xfeff);
   return `${BOM}${[cab.join(';'), ...corpo].join('\r\n')}`;

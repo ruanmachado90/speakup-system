@@ -1,4 +1,3 @@
-import { formatDate } from './formatters';
 import { escaparHtml as e } from './escaparHtml';
 
 /**
@@ -366,91 +365,27 @@ export const printDashboard = ({
 };
 
 /**
- * Print student registration card (ficha)
+ * Ficha do aluno: PDF com papel timbrado (fichaAluno.js), aberto numa aba nova
+ * para imprimir. A aba é aberta antes do await para o bloqueador de popup não
+ * barrar; se mesmo assim for bloqueada, o PDF é baixado.
  * @param {Object} student - Student data
  * @param {Array} payments - All payments
  */
-export const printFicha = (student, payments) => {
+export const printFicha = async (student, payments) => {
   if (!student) return;
-
-  const studentPayments = payments
-    .filter(p => p.studentId === student.id)
-    .sort((a,b)=> (a.year - b.year) || (a.installmentNum - b.installmentNum));
-
-  const rows = studentPayments.map(p => {
-    const due = p.dueDate ? formatDate(p.dueDate) : '-';
-    const val = `R$ ${Number(p.valuePlanned||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}`;
-    const valPaid = p.valuePaid ? `R$ ${Number(p.valuePaid).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '-';
-    return `
-      <tr>
-        <td style="padding:6px;border:1px solid #e5e7eb">${e(p.installmentNum)}</td>
-        <td style="padding:6px;border:1px solid #e5e7eb">${e(due)}</td>
-        <td style="padding:6px;border:1px solid #e5e7eb">${val}</td>
-        <td style="padding:6px;border:1px solid #e5e7eb">${valPaid}</td>
-        <td style="padding:6px;border:1px solid #e5e7eb">${e(p.status)}</td>
-        <td style="padding:6px;border:1px solid #e5e7eb">${e(p.month)}/${e(p.year)}</td>
-      </tr>`;
-  }).join('');
-
-  const html = `
-    <!doctype html>
-    <html>
-      <head>
-        <meta charset="utf-8">
-        <title>Ficha - ${e(student.name)}</title>
-        <style>
-          body{font-family:Arial,Helvetica,sans-serif;padding:20px;color:#0f172a}
-          .box{border:1px solid #e5e7eb;padding:12px;border-radius:8px;margin-bottom:12px}
-          table{width:100%;border-collapse:collapse;margin-top:12px}
-          th,td{padding:8px;border:1px solid #e5e7eb;text-align:left}
-          .logo{width:160px;filter:brightness(0);}
-        </style>
-      </head>
-      <body>
-        <div style="display:flex;justify-content:space-between;align-items:flex-start">
-          <div style="flex:1;margin-right:16px">
-            <h1 style="margin:0 0 8px 0">Ficha de Matrícula</h1>
-            <div class="box">
-              <p style="margin:4px 0"><strong>Nome:</strong> ${e(student.name)}</p>
-              <p style="margin:4px 0"><strong>CPF:</strong> ${e(student.cpf || '-')}</p>
-              <p style="margin:4px 0"><strong>Contato:</strong> ${e(student.contact || '-')}</p>
-              <p style="margin:4px 0"><strong>Curso:</strong> ${e(student.course || '-')}</p>
-              <p style="margin:4px 0"><strong>Professor:</strong> ${e(student.teacher || '-')}</p>
-              <p style="margin:4px 0"><strong>Mensalidade:</strong> R$ ${Number(student.fee||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}</p>
-              <p style="margin:4px 0"><strong>Parcelas:</strong> ${e(student.installments || 12)}</p>
-              <p style="margin:4px 0"><strong>Data de início:</strong> ${e(student.startDate || '-')}</p>
-            </div>
-          </div>
-          <div style="width:200px;text-align:center">
-            <img class="logo" src="https://www.speakupcataguases.com/wp-content/uploads/2025/11/logo-speakup-brancal-1.png" alt="Logo">
-          </div>
-        </div>
-
-        <h2 style="margin-top:16px;margin-bottom:8px">Histórico de Pagamentos</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Vencimento</th>
-              <th>Valor Previsto</th>
-              <th>Valor Pago</th>
-              <th>Status</th>
-              <th>Mês/Ano</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows}
-          </tbody>
-        </table>
-
-        <script>
-          window.onload = function(){ window.print(); setTimeout(()=>window.close(), 200); };
-        </script>
-      </body>
-    </html>
-  `;
-
-  const w = window.open('', '_blank', 'width=900,height=700');
-  w.document.write(html);
-  w.document.close();
+  const janela = window.open('', '_blank');
+  if (janela) janela.document.title = 'Gerando a ficha…';
+  try {
+    const { gerarFichaPDF } = await import('./fichaAluno');
+    if (!janela) {
+      await gerarFichaPDF(student, payments);
+      return;
+    }
+    const blob = await gerarFichaPDF(student, payments, { retornarBlob: true });
+    janela.location.href = URL.createObjectURL(blob);
+  } catch (err) {
+    console.error('Erro ao gerar a ficha:', err);
+    if (janela) janela.close();
+    alert('Não foi possível gerar a ficha. Tente novamente.');
+  }
 };

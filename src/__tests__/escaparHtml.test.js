@@ -11,8 +11,8 @@ import { escapeHtml } from '../utils/turmas';
 import { htmlRelatorioMatriculas, htmlRelatorioCancelamentos } from '../utils/relatoriosDashboard';
 import { buildBoletimLoteHTML } from '../utils/boletim';
 import { buildBoletimHTML } from '../utils/boletimPagina';
-import { printFicha } from '../utils/print';
 import { printPayments } from '../utils/export';
+// A ficha do aluno virou PDF (fichaAluno.js): não há mais HTML a escapar.
 
 const MALICIOSO = '<img src=x onerror=alert(1)>';
 
@@ -99,12 +99,6 @@ describe('janelas de impressão (print.js e export.js)', () => {
     }));
   });
   afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
-
-  it('ficha do aluno', () => {
-    printFicha({ id: 'a1', name: MALICIOSO, cpf: MALICIOSO, contact: MALICIOSO, course: MALICIOSO, teacher: MALICIOSO, fee: 100 },
-      [{ studentId: 'a1', installmentNum: 1, year: 2026, month: 1, status: MALICIOSO, valuePlanned: 100, dueDate: '2026-01-10' }]);
-    semTag(escrito);
-  });
 
   it('relatório de pagamentos', () => {
     printPayments(

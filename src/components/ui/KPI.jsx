@@ -38,6 +38,7 @@ export const KPI = ({
 }) => {
   const formatted = (() => {
     if (hidden) return '••••';
+    if (format === 'raw') return value; // texto pronto, ex.: '—' quando não há dado
     if (format === 'number') return Number(value).toLocaleString('pt-BR');
     if (format === 'percent') return `${Number(value).toLocaleString('pt-BR')}%`;
     return `R$ ${Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;

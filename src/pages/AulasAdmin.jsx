@@ -20,6 +20,7 @@ export default function AulasAdmin() {
   const hoje = new Date();
   const [filtroMes, setFiltroMes] = useState(hoje.getMonth() + 1);
   const [filtroAno, setFiltroAno] = useState(hoje.getFullYear());
+  const [filtroProfessor, setFiltroProfessor] = useState('');
   const [filtroTurmaId, setFiltroTurmaId] = useState('');
   const [activeTab, setActiveTab] = useState('diario');
 
@@ -83,9 +84,32 @@ export default function AulasAdmin() {
       }));
   }, [turmas]);
 
-  const turmasComAula = useMemo(() =>
-    grupos.flatMap(g => g.turmas).filter(t => aulasPorTurma[t.id] > 0)
-  , [grupos, aulasPorTurma]);
+  // Com professor escolhido, só as turmas dele (todas, mesmo sem aula no mês);
+  // sem professor, os atalhos mostram só as turmas que tiveram aula.
+  const turmasDoProfessor = useMemo(() =>
+    filtroProfessor ? (grupos.find(g => g.professor === filtroProfessor)?.turmas || []) : null
+  , [grupos, filtroProfessor]);
+
+  const atalhos = useMemo(() =>
+    turmasDoProfessor || grupos.flatMap(g => g.turmas).filter(t => aulasPorTurma[t.id] > 0)
+  , [turmasDoProfessor, grupos, aulasPorTurma]);
+
+  const escolherProfessor = (prof) => {
+    setFiltroProfessor(prof);
+    setFiltroTurmaId('');
+  };
+
+  // Escolher a turma direto (sem professor) também preenche o professor
+  const escolherTurma = (id) => {
+    setFiltroTurmaId(id);
+    const t = turmas.find(x => x.id === id);
+    if (t) setFiltroProfessor(t.professor || 'Sem professor');
+  };
+
+  const rotuloTurma = (t) => {
+    const n = aulasPorTurma[t.id] || 0;
+    return `${t.nome} · ${n > 0 ? plural(n, 'aula', 'aulas') : 'sem aulas'}`;
+  };
 
   const turmaInfo = useMemo(() =>
     turmas.find(t => t.id === filtroTurmaId) || null
@@ -149,24 +173,28 @@ export default function AulasAdmin() {
           <>
             <span className="hidden sm:block h-6 w-px bg-gr-200 mx-1" aria-hidden="true" />
             <select
+              value={filtroProfessor}
+              onChange={e => escolherProfessor(e.target.value)}
+              className={`${selectCls} min-w-0 flex-1 sm:flex-none sm:min-w-[12rem]`}
+              aria-label="Professor"
+            >
+              <option value="">Todos os professores</option>
+              {grupos.map(g => <option key={g.professor} value={g.professor}>{g.professor}</option>)}
+            </select>
+            <select
               value={filtroTurmaId}
-              onChange={e => setFiltroTurmaId(e.target.value)}
+              onChange={e => escolherTurma(e.target.value)}
               className={`${selectCls} min-w-0 flex-1 sm:flex-none sm:min-w-[16rem]`}
               aria-label="Turma"
             >
               <option value="">Escolha a turma…</option>
-              {grupos.map(g => (
-                <optgroup key={g.professor} label={g.professor}>
-                  {g.turmas.map(t => {
-                    const n = aulasPorTurma[t.id] || 0;
-                    return (
-                      <option key={t.id} value={t.id}>
-                        {t.nome} · {n > 0 ? plural(n, 'aula', 'aulas') : 'sem aulas'}
-                      </option>
-                    );
-                  })}
-                </optgroup>
-              ))}
+              {turmasDoProfessor
+                ? turmasDoProfessor.map(t => <option key={t.id} value={t.id}>{rotuloTurma(t)}</option>)
+                : grupos.map(g => (
+                  <optgroup key={g.professor} label={g.professor}>
+                    {g.turmas.map(t => <option key={t.id} value={t.id}>{rotuloTurma(t)}</option>)}
+                  </optgroup>
+                ))}
             </select>
             {filtroTurmaId && (
               <button
@@ -191,22 +219,23 @@ export default function AulasAdmin() {
         <div role="tabpanel" id="painel-diario" aria-labelledby="aba-diario">
           {filtroTurmaId ? (
             <DiarioDeClasse turmaInfo={turmaInfo} aulasMes={aulasDaTurma} mesLabel={mesLabel} />
-          ) : turmasComAula.length > 0 ? (
+          ) : atalhos.length > 0 ? (
             <section className="space-y-3">
               <h3 className="text-su-xs font-semibold uppercase tracking-caps text-content-muted">
-                Turmas com aula em {mesLabel}
+                {filtroProfessor ? `Turmas de ${filtroProfessor}` : `Turmas com aula em ${mesLabel}`}
               </h3>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {turmasComAula.map(t => (
+                {atalhos.map(t => (
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setFiltroTurmaId(t.id)}
+                    onClick={() => escolherTurma(t.id)}
                     className="text-left rounded-su-md border border-subtle bg-surface-card px-4 py-3 transition-[border-color,transform] duration-fast ease-out hover:border-strong active:scale-[0.98] focus:outline-none focus-visible:shadow-ring-accent"
                   >
                     <span className="block font-semibold text-content-strong">{t.nome}</span>
                     <span className="block text-su-sm text-content-muted">
-                      {t.professor || 'Sem professor'} · {plural(aulasPorTurma[t.id], 'aula', 'aulas')}
+                      {filtroProfessor ? '' : `${t.professor || 'Sem professor'} · `}
+                      {aulasPorTurma[t.id] ? plural(aulasPorTurma[t.id], 'aula', 'aulas') : 'sem aulas'} em {MESES[filtroMes - 1].toLowerCase()}
                     </span>
                   </button>
                 ))}

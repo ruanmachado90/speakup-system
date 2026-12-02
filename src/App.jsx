@@ -205,7 +205,7 @@ function AppContent() {
           <Nav collapsed={sidebarMode === 'mini'} icon={<Users size={16} />} label="Alunos" active={page==="students"} onClick={()=>setPage("students")} />
           <Nav collapsed={sidebarMode === 'mini'} icon={<RefreshCw size={16} />} label="Renovação 2027" active={page==="renovacao"} onClick={()=>setPage("renovacao")} />
           <Nav collapsed={sidebarMode === 'mini'} icon={<Users size={16} />} label="Turmas" active={page==="turmas"} onClick={()=>setPage("turmas")} />
-          {role === 'admin' && (
+          {(role === 'admin' || role === 'secretaria') && (
             <Nav collapsed={sidebarMode === 'mini'} icon={<BookOpen size={16} />} label="Aulas" active={page==="aulas"} onClick={()=>setPage("aulas")} />
           )}
           {(role === 'admin' || role === 'secretaria') && (
@@ -427,7 +427,7 @@ function AppContent() {
             {page === "professores" && role === 'admin' && <ProfessoresAdmin />}
             {page === "config" && role === 'admin' && <ParametrosPage />}
             {page === "renovacao" && (role === 'admin' || role === 'secretaria') && <Renovacao />}
-            {page === "aulas" && role === 'admin' && <AulasAdmin />}
+            {page === "aulas" && (role === 'admin' || role === 'secretaria') && <AulasAdmin />}
           </Suspense>
         </div>
       </main>

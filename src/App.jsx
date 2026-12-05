@@ -9,8 +9,9 @@ import { APP_ID } from './utils/constants';
 import { formatDate } from './utils/formatters';
 import { TITULOS_ADMIN } from './utils/rotasAdmin';
 import { AuthProvider, useAuthContext } from './context/AuthContext';
-import { Users, LayoutDashboard, FileText, PieChart, PlusCircle, Calendar, ClipboardCheck, UserPlus, Menu, Sparkles, MessageSquare, BookOpen, SlidersHorizontal, Award, RefreshCw } from 'lucide-react';
+import { Users, LayoutDashboard, FileText, PieChart, PlusCircle, Calendar, ClipboardCheck, UserPlus, Menu, Sparkles, MessageSquare, BookOpen, SlidersHorizontal, Award, RefreshCw, GraduationCap } from 'lucide-react';
 import EmitirCertificadoModal from './components/students/EmitirCertificadoModal';
+import { PlacementTests, PlacementKids } from './pages/placementLazy';
 
 import {
   Modal,
@@ -71,7 +72,6 @@ const Recados = lazy(() => import('./pages/Recados').then(m => ({ default: m.Rec
 const AulasAdmin = lazy(() => import('./pages/AulasAdmin'));
 const Registro = lazy(() => import('./pages/Registro'));
 const VerificarCertificado = lazy(() => import('./pages/VerificarCertificado'));
-
 import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 
 // As páginas mobile do professor (home, frequencia, notas, avisos, tarefas,
@@ -81,7 +81,6 @@ function RedirectParaPainelProfessor() {
   const { professorSlug } = useParams();
   return <Navigate to={`/professor/${professorSlug}`} replace />;
 }
-
 
 function AppContent() {
   const navigate = useNavigate();
@@ -217,6 +216,7 @@ function AppContent() {
 
           {/* COMERCIAL */}
           <Nav collapsed={sidebarMode === 'mini'} icon={<UserPlus size={16} />} label="Leads" active={page==="leads"} onClick={()=>setPage("leads")} />
+          {(role === 'admin' || role === 'secretaria') && <Nav collapsed={sidebarMode === 'mini'} icon={<GraduationCap size={16} />} label="Placement tests" active={page==="placement"} onClick={()=>setPage("placement")} />}
           <Nav collapsed={sidebarMode === 'mini'} icon={<FileText size={16} />} label="Vendas" active={page==="vendas"} onClick={()=>setPage("vendas")} />
 
           {/* FINANCEIRO */}
@@ -327,7 +327,7 @@ function AppContent() {
           </div>
 
           <div className="flex gap-2 items-center">
-            {page !== "dashboard" && page !== "renovacao" && (
+            {page !== "dashboard" && page !== "renovacao" && page !== "placement" && (
               <button
                 onClick={() => setModal({ open: true, type: page === 'expenses' ? 'expense' : 'student' })}
                 className="bg-accent text-white px-4 py-2 rounded-full font-semibold text-sm flex gap-2 items-center hover:bg-accent-hover transition-colors"
@@ -423,6 +423,7 @@ function AppContent() {
             {page === "turmas" && <Turmas students={students} />}
 
             {page === "vendas" && <Vendas />}
+            {page === "placement" && (role === 'admin' || role === 'secretaria') && <PlacementTests />}
             {page === "recados" && <Recados />}
             {page === "professores" && role === 'admin' && <ProfessoresAdmin />}
             {page === "config" && role === 'admin' && <ParametrosPage />}
@@ -501,7 +502,6 @@ function AppContent() {
               onCancel={()=>setModal({open:false,type:null,data:null})}
             />
           )}
-
 
           {modal.type === 'view' && (
             <div className="space-y-6">
@@ -716,7 +716,6 @@ function AppContent() {
   );
 }
 
-
 export default function App() {
   return (
     <ErrorBoundary>
@@ -735,6 +734,7 @@ export default function App() {
             <Route path="/recibo/:id" element={<Recibo />} />
             <Route path="/pagamento/:paymentId" element={<PaymentLink />} />
             <Route path="/notas/view/:turmaId/:semestre" element={<Notas readOnly={true} />} />
+            <Route path="/placement/kids" element={<PlacementKids />} />
 
             {/* Rotas do professor (magic link) */}
             <Route path="/professor/dashboard" element={<Navigate to="/" replace />} />

@@ -271,6 +271,41 @@ service cloud.firestore {
       allow read, update, delete: if isAdminOrSecretaria();
     }
 
+    // ── Placement tests (teste de nivelamento público) ───────────────────
+    // O teste roda em /placement/kids sem login e grava UM documento com o
+    // resultado e o contato do responsável (lead). Ninguém de fora lê nem
+    // altera: leitura, edição e exclusão ficam no catch-all de admin/secretaria.
+    match /artifacts/{appId}/public/data/placement-tests/{docId} {
+      allow create: if
+        request.resource.data.keys().hasOnly(['test', 'version', 'childName', 'parentName', 'phone',
+          'consentimentoLGPD', 'theta', 'se', 'bandIndex', 'band', 'cefr', 'position', 'probs', 'skills',
+          'nItems', 'nCorrect', 'durationMs', 'responses', 'status', 'source', 'createdAt']) &&
+        request.resource.data.test == 'kids' &&
+        request.resource.data.status == 'novo' &&
+        request.resource.data.source == 'placement-kids' &&
+        request.resource.data.consentimentoLGPD == true &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.childName is string &&
+        request.resource.data.childName.size() >= 2 && request.resource.data.childName.size() <= 120 &&
+        request.resource.data.parentName is string &&
+        request.resource.data.parentName.size() >= 2 && request.resource.data.parentName.size() <= 120 &&
+        request.resource.data.phone is string &&
+        request.resource.data.phone.size() >= 10 && request.resource.data.phone.size() <= 20 &&
+        request.resource.data.band is string && request.resource.data.band.size() <= 60 &&
+        request.resource.data.cefr is string && request.resource.data.cefr.size() <= 40 &&
+        request.resource.data.position is string && request.resource.data.position.size() <= 40 &&
+        request.resource.data.bandIndex is int &&
+        request.resource.data.bandIndex >= 0 && request.resource.data.bandIndex <= 7 &&
+        request.resource.data.theta is number &&
+        request.resource.data.se is number &&
+        request.resource.data.probs is list && request.resource.data.probs.size() <= 8 &&
+        request.resource.data.skills is map &&
+        request.resource.data.nItems is int && request.resource.data.nItems <= 60 &&
+        request.resource.data.nCorrect is int &&
+        request.resource.data.durationMs is int &&
+        request.resource.data.responses is list && request.resource.data.responses.size() <= 60;
+    }
+
     // ── Certificados (verificação pública) ────────────────────────────────
     // Quem tem o código (do PDF/QR) consulta um certificado por `get`; a
     // coleção não pode ser listada por ninguém sem login (o código é aleatório,

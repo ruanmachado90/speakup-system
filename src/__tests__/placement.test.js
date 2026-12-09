@@ -62,3 +62,41 @@ describe('placement test Adults', () => {
     expect(testeDo({}).nome).toBe('Kids');
   });
 });
+
+describe('turmas sugeridas pelo placement', () => {
+  const { turmasParaFaixa, grupoDaTurma } = require('../utils/placementTurmas');
+  const { PLACEMENT_TESTS } = require('../constants/placement');
+  const turmas = [
+    { id: 'a', nome: 'GENERAL ENGLISH 2 - Seg/Qua 19:00 - Ana', curso: 'GENERAL ENGLISH', book: 2, nivel: 'A2', maxAlunos: 8, alunosIds: ['1', '2'] },
+    { id: 'b', nome: 'SpeakOut A2 - Seg 15:30', nivel: 'A2', maxAlunos: 6, alunosIds: ['1', '2', '3', '4', '5', '6'] },
+    { id: 'c', nome: 'TEENS 2 - Ter/Qui', curso: 'TEENS', book: 2, nivel: 'A2' },
+    { id: 'd', nome: 'KIDS 1 - Sáb', curso: 'KIDS', book: 1, nivel: 'A1' },
+    { id: 'e', nome: 'Kids antiga', nivel: 'A1' },
+    { id: 'f', nome: 'B2 First - Ter 10:00', nivel: 'B2' },
+  ];
+
+  it('separa o grupo do curso pelo curso ou pelo nome', () => {
+    expect(grupoDaTurma(turmas[0])).toBe('adulto');
+    expect(grupoDaTurma(turmas[2])).toBe('teens');
+    expect(grupoDaTurma(turmas[4])).toBe('kids');
+  });
+
+  it('Adults A2 → turmas adultas de nível A2, com mais vagas primeiro', () => {
+    const r = turmasParaFaixa(turmas, PLACEMENT_TESTS.adults.bands[1].turmas);
+    expect(r.map((t) => t.id)).toEqual(['a', 'b']);
+    expect(r[0].vagas).toBe(6);
+    expect(r[1].vagas).toBe(0);
+  });
+
+  it('Adults acima do Book 4 → B1+ ou B2', () => {
+    expect(turmasParaFaixa(turmas, PLACEMENT_TESTS.adults.bands[4].turmas).map((t) => t.id)).toEqual(['f']);
+  });
+
+  it('Kids Fly High 1 → Kids book 1 e Kids sem book', () => {
+    expect(turmasParaFaixa(turmas, PLACEMENT_TESTS.kids.bands[0].turmas).map((t) => t.id).sort()).toEqual(['d', 'e']);
+  });
+
+  it('Kids Wider World 1 → Teens book 2', () => {
+    expect(turmasParaFaixa(turmas, PLACEMENT_TESTS.kids.bands[3].turmas).map((t) => t.id)).toEqual(['c']);
+  });
+});

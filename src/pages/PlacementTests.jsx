@@ -9,6 +9,7 @@ import { useUI } from '../context/UIContext';
 import { useAuthContext } from '../context/AuthContext';
 import { useConfirm } from '../hooks/useConfirm';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
+import TurmasSugeridas from '../components/placement/TurmasSugeridas';
 import {
   PLACEMENT_COLLECTION, PLACEMENT_TESTS, PLACEMENT_SKILLS, placementPath, testeDo, nomeAluno, whatsappDigits,
 } from '../constants/placement';
@@ -117,7 +118,7 @@ export default function PlacementTests() {
         interest: t.interest,
         level: b.nivelLead,
         status: 'novo',
-        notes: `Placement test ${t.nome} (${data}): ${r.band} · ${r.cefr}${r.position ? ` · ${r.position}` : ''}.${r.parentName ? ` Responsável: ${r.parentName}.` : ''}${r.selfLevel ? ` Disse que o inglês está: ${r.selfLevel}.` : ''}`,
+        notes: `Placement test ${t.nome} (${data}): ${r.band} · ${r.cefr}${r.position ? ` · ${r.position}` : ''}.${r.parentName ? ` Responsável: ${r.parentName}.` : ''}${r.selfLevel ? ` Disse que o inglês está: ${r.selfLevel}.` : ''}${r.turmaNome ? ` Turma indicada: ${r.turmaNome}.` : ''}`,
         source: r.source || `placement-${t.id}`,
         placementId: r.id,
         createdAt: Date.now(),
@@ -130,6 +131,11 @@ export default function PlacementTests() {
     } finally {
       setSalvandoLead(null);
     }
+  };
+
+  const indicarTurma = async (r, t) => {
+    try { await updateDoc(ref(r.id), { turmaId: t.id, turmaNome: t.nome || '' }); toastMsg(`Turma indicada: ${t.nome}`); }
+    catch (err) { console.error(err); toastMsg('Erro ao indicar a turma.'); }
   };
 
   const salvarNotas = async (r, notas) => {
@@ -209,7 +215,8 @@ export default function PlacementTests() {
                   <a href={`https://wa.me/${whatsappDigits(r.phone)}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
                     className="text-su-xs text-accent font-semibold hover:underline">{r.phone}</a>
                 </td>
-                <td className="px-4 py-3"><BandPill r={r} /> <span className="text-su-xs text-content-muted ml-1">{r.cefr}</span></td>
+                <td className="px-4 py-3"><BandPill r={r} /> <span className="text-su-xs text-content-muted ml-1">{r.cefr}</span>
+                  {r.turmaNome && <div className="text-su-xs text-content-muted mt-1">→ {r.turmaNome}</div>}</td>
                 <td className="px-4 py-3 text-content-body">{confianca(r)}%</td>
                 <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                   {r.leadId ? (
@@ -229,14 +236,14 @@ export default function PlacementTests() {
 
       {atual && (
         <Relatorio r={atual} onClose={() => setAberto(null)} onLead={() => criarLead(atual)} salvandoLead={salvandoLead === atual.id}
-          onNotas={(n) => salvarNotas(atual, n)} onExcluir={role === 'admin' ? () => excluir(atual) : null} />
+          onNotas={(n) => salvarNotas(atual, n)} onIndicar={(t) => indicarTurma(atual, t)} onExcluir={role === 'admin' ? () => excluir(atual) : null} />
       )}
       <ConfirmDialog {...confirmState} onConfirm={handleConfirm} onCancel={handleCancel} />
     </div>
   );
 }
 
-function Relatorio({ r, onClose, onLead, salvandoLead, onNotas, onExcluir }) {
+function Relatorio({ r, onClose, onLead, salvandoLead, onNotas, onIndicar, onExcluir }) {
   const b = banda(r);
   const bands = testeDo(r).bands;
   const [notas, setNotas] = useState(r.notas || '');
@@ -282,6 +289,8 @@ function Relatorio({ r, onClose, onLead, salvandoLead, onNotas, onExcluir }) {
             </p>
           </div>
         </div>
+
+        <TurmasSugeridas r={r} bands={bands} alternativa={alternativa} firme={firme} onIndicar={onIndicar} />
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {Object.entries(PLACEMENT_SKILLS).map(([k, nome]) => (

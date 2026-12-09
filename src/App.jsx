@@ -11,7 +11,7 @@ import { TITULOS_ADMIN } from './utils/rotasAdmin';
 import { AuthProvider, useAuthContext } from './context/AuthContext';
 import { Users, LayoutDashboard, FileText, PieChart, PlusCircle, Calendar, ClipboardCheck, UserPlus, Menu, Sparkles, MessageSquare, BookOpen, SlidersHorizontal, Award, RefreshCw, GraduationCap } from 'lucide-react';
 import EmitirCertificadoModal from './components/students/EmitirCertificadoModal';
-import { PlacementTests, PlacementKids } from './pages/placementLazy';
+import { PlacementTests, PlacementPublic } from './pages/placementLazy';
 
 import {
   Modal,
@@ -734,7 +734,7 @@ export default function App() {
             <Route path="/recibo/:id" element={<Recibo />} />
             <Route path="/pagamento/:paymentId" element={<PaymentLink />} />
             <Route path="/notas/view/:turmaId/:semestre" element={<Notas readOnly={true} />} />
-            <Route path="/placement/kids" element={<PlacementKids />} />
+            <Route path="/placement/:test" element={<PlacementPublic />} />
 
             {/* Rotas do professor (magic link) */}
             <Route path="/professor/dashboard" element={<Navigate to="/" replace />} />

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e48fe">
+<title>SpeakUp · Placement Test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body class="on-lp">
+
+<!-- ============ 1. Página inicial (padrão do login do LMS) ============ -->
+<div id="scrSetup" class="lp">
+  <header class="lp-top"><div class="lp-wrap">
+    <img class="lp-logo" src="logo.png" alt="SpeakUp English School">
+    <span class="lp-site" id="lpSite">Placement Test</span>
+  </div></header>
+  <main class="lp-main"><div class="lp-wrap">
+    <div class="lp-brand">
+      <span class="lp-eyebrow" id="lpEyebrow"></span>
+      <h1 class="lp-h1" id="lpH1"></h1>
+      <p class="lp-lead" id="lpLead"></p>
+      <div class="lp-art" aria-hidden="true">
+        <div class="mock">
+          <div class="mock-top"><span class="mock-bar"><i></i></span><span class="xp-pill sm"><b>⚡</b> 120 XP</span></div>
+          <div class="mock-q">I ___ TV when you called.</div>
+          <div class="mock-opts"><span>watch</span><span>watched</span><span>am watching</span><span class="on">was watching</span></div>
+        </div>
+        <div class="mock mock-2">
+          <div class="lbl">Your level</div>
+          <div class="mini-trail"><i style="background:#0e48fe"></i><i style="background:#0a2fab"></i><i class="me" style="background:#dde6ff;color:#0a2fab">A2+</i><i></i><i></i></div>
+        </div>
+        <span class="lp-dot d1"></span><span class="lp-dot d2"></span><span class="lp-dot d3"></span>
+      </div>
+    </div>
+    <div class="lp-card">
+      <div id="resumeBox" class="resume hidden">
+        <div><b>Você tem um teste em andamento.</b><br><span id="resumeTxt"></span></div>
+        <button class="lp-submit" id="btnResume">Continuar de onde parei</button>
+        <button class="linkbtn" id="btnDiscard">Começar de novo</button>
+      </div>
+      <div id="formBox">
+        <h2 class="lp-welcome">Start the test</h2>
+        <p class="lp-welcome-sub">Leva uns 20 minutos. Faça num lugar tranquilo, com fone de ouvido.</p>
+        <div class="lp-field"><label class="lp-label" for="fName" id="fNameLbl">Seu nome completo</label>
+          <input class="lp-input" id="fName" autocomplete="name"></div>
+        <div class="lp-field hidden" id="fParentBox"><label class="lp-label" for="fParent">Nome do responsável</label>
+          <input class="lp-input" id="fParent" autocomplete="off"></div>
+        <div class="lp-field"><label class="lp-label" for="fPhone" id="fPhoneLbl">Seu WhatsApp</label>
+          <input class="lp-input" id="fPhone" type="tel" inputmode="tel" placeholder="(32) 99999-9999" autocomplete="tel"></div>
+        <div class="lp-field"><span class="lp-label">Como está o seu inglês hoje?</span>
+          <div class="chips" id="fSelf" role="radiogroup"></div></div>
+        <label class="lp-consent"><input type="checkbox" id="fConsent"> <span>Autorizo a SpeakUp a entrar em contato por WhatsApp para falar sobre o resultado do teste (LGPD).</span></label>
+        <p class="lp-err" id="fErr" role="alert"></p>
+        <button class="lp-submit" id="btnStart">Começar o teste</button>
+        <ul class="lp-facts" id="lpFacts"></ul>
+      </div>
+    </div>
+  </div></main>
+  <footer class="lp-footer"><div class="lp-wrap"><span>© SpeakUp English School</span><span id="lpLevels">A1 · A2 · B1</span></div></footer>
+</div>
+
+<!-- ============ 2. App do teste ============ -->
+<div id="app" class="app">
+  <header class="bar">
+    <div class="bar-in">
+      <img class="bar-logo" src="logo.png" alt="SpeakUp">
+      <div class="prog" id="prog" aria-label="Progresso"></div>
+      <span class="xp-pill" id="xp"><b>⚡</b> <span id="xpN">0</span> XP</span>
+    </div>
+  </header>
+  <main class="stage" id="stage"></main>
+  <footer class="dock hidden" id="dock">
+    <div class="dock-in">
+      <button class="btn-ghost" id="btnSkip">Não sei</button>
+      <span class="dock-hint" id="dockHint"></span>
+      <button class="btn3d" id="btnNext" disabled>Continue</button>
+    </div>
+  </footer>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+  // Carrega o banco do teste pedido (?t=adults | teens) e depois o motor.
+  (function () {
+    var t = (new URLSearchParams(location.search).get('t') || 'adults').replace(/[^a-z0-9-]/g, '');
+    var s = document.createElement('script');
+    s.src = 'tests/' + t + '.js?v=1';
+    s.onload = function () { var e = document.createElement('script'); e.src = 'app.js?v=1'; document.body.appendChild(e); };
+    s.onerror = function () { document.body.innerHTML = '<p style="font:16px sans-serif;padding:40px">Teste não encontrado.</p>'; };
+    document.body.appendChild(s);
+  })();
+</script>
+</body>
+</html>

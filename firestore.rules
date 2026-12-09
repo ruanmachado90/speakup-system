@@ -271,39 +271,53 @@ service cloud.firestore {
       allow read, update, delete: if isAdminOrSecretaria();
     }
 
-    // ── Placement tests (teste de nivelamento público) ───────────────────
-    // O teste roda em /placement/kids sem login e grava UM documento com o
-    // resultado e o contato do responsável (lead). Ninguém de fora lê nem
-    // altera: leitura, edição e exclusão ficam no catch-all de admin/secretaria.
+    // ── Placement tests (testes de nivelamento públicos) ──────────────────
+    // Os testes rodam em /placement/<teste> sem login e gravam UM documento
+    // com o resultado e o contato (lead). Ninguém de fora lê nem altera:
+    // leitura, edição e exclusão ficam no catch-all de admin/secretaria.
+    // Kids grava childName + parentName; Adults/Teens gravam studentName.
+    function placementResultadoValido(d) {
+      return d.status == 'novo' &&
+        d.consentimentoLGPD == true &&
+        d.createdAt == request.time &&
+        d.phone is string && d.phone.size() >= 10 && d.phone.size() <= 20 &&
+        d.band is string && d.band.size() <= 60 &&
+        d.cefr is string && d.cefr.size() <= 40 &&
+        d.position is string && d.position.size() <= 40 &&
+        d.bandIndex is int && d.bandIndex >= 0 && d.bandIndex <= 7 &&
+        d.theta is number &&
+        d.se is number &&
+        d.probs is list && d.probs.size() <= 8 &&
+        d.skills is map &&
+        d.nItems is int && d.nItems <= 60 &&
+        d.nCorrect is int &&
+        d.durationMs is int &&
+        d.responses is list && d.responses.size() <= 60;
+    }
     match /artifacts/{appId}/public/data/placement-tests/{docId} {
-      allow create: if
-        request.resource.data.keys().hasOnly(['test', 'version', 'childName', 'parentName', 'phone',
-          'consentimentoLGPD', 'theta', 'se', 'bandIndex', 'band', 'cefr', 'position', 'probs', 'skills',
-          'nItems', 'nCorrect', 'durationMs', 'responses', 'status', 'source', 'createdAt']) &&
-        request.resource.data.test == 'kids' &&
-        request.resource.data.status == 'novo' &&
-        request.resource.data.source == 'placement-kids' &&
-        request.resource.data.consentimentoLGPD == true &&
-        request.resource.data.createdAt == request.time &&
-        request.resource.data.childName is string &&
-        request.resource.data.childName.size() >= 2 && request.resource.data.childName.size() <= 120 &&
-        request.resource.data.parentName is string &&
-        request.resource.data.parentName.size() >= 2 && request.resource.data.parentName.size() <= 120 &&
-        request.resource.data.phone is string &&
-        request.resource.data.phone.size() >= 10 && request.resource.data.phone.size() <= 20 &&
-        request.resource.data.band is string && request.resource.data.band.size() <= 60 &&
-        request.resource.data.cefr is string && request.resource.data.cefr.size() <= 40 &&
-        request.resource.data.position is string && request.resource.data.position.size() <= 40 &&
-        request.resource.data.bandIndex is int &&
-        request.resource.data.bandIndex >= 0 && request.resource.data.bandIndex <= 7 &&
-        request.resource.data.theta is number &&
-        request.resource.data.se is number &&
-        request.resource.data.probs is list && request.resource.data.probs.size() <= 8 &&
-        request.resource.data.skills is map &&
-        request.resource.data.nItems is int && request.resource.data.nItems <= 60 &&
-        request.resource.data.nCorrect is int &&
-        request.resource.data.durationMs is int &&
-        request.resource.data.responses is list && request.resource.data.responses.size() <= 60;
+      allow create: if placementResultadoValido(request.resource.data) && (
+        (
+          request.resource.data.keys().hasOnly(['test', 'version', 'childName', 'parentName', 'phone',
+            'consentimentoLGPD', 'theta', 'se', 'bandIndex', 'band', 'cefr', 'position', 'probs', 'skills',
+            'nItems', 'nCorrect', 'durationMs', 'responses', 'status', 'source', 'createdAt']) &&
+          request.resource.data.test == 'kids' &&
+          request.resource.data.source == 'placement-kids' &&
+          request.resource.data.childName is string &&
+          request.resource.data.childName.size() >= 2 && request.resource.data.childName.size() <= 120 &&
+          request.resource.data.parentName is string &&
+          request.resource.data.parentName.size() >= 2 && request.resource.data.parentName.size() <= 120
+        ) || (
+          request.resource.data.keys().hasOnly(['test', 'version', 'studentName', 'parentName', 'selfLevel', 'phone',
+            'consentimentoLGPD', 'theta', 'se', 'bandIndex', 'band', 'cefr', 'position', 'probs', 'skills',
+            'nItems', 'nCorrect', 'durationMs', 'responses', 'status', 'source', 'createdAt']) &&
+          request.resource.data.test in ['adults', 'teens'] &&
+          request.resource.data.source == 'placement-' + request.resource.data.test &&
+          request.resource.data.studentName is string &&
+          request.resource.data.studentName.size() >= 2 && request.resource.data.studentName.size() <= 120 &&
+          request.resource.data.parentName is string && request.resource.data.parentName.size() <= 120 &&
+          request.resource.data.selfLevel is string && request.resource.data.selfLevel.size() <= 40
+        )
+      );
     }
 
     // ── Certificados (verificação pública) ────────────────────────────────

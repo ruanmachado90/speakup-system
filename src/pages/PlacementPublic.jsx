@@ -1,42 +1,47 @@
 import { useEffect, useRef } from 'react';
+import { useParams, Navigate } from 'react-router-dom';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { montarResultado } from '../utils/placement';
 import { db } from '../firebase';
 import { APP_ID } from '../utils/constants';
-import { PLACEMENT_COLLECTION } from '../constants/placement';
+import { PLACEMENT_COLLECTION, PLACEMENT_TESTS } from '../constants/placement';
 
 /**
- * Página pública do placement test Kids (link que a escola manda aos
- * responsáveis). O teste roda num iframe; quando termina, manda o resultado
- * por postMessage e esta página grava em artifacts/…/placement-tests.
+ * Página pública de um placement test (link que a escola manda: /placement/kids,
+ * /placement/adults…). O teste roda num iframe; quando termina, manda o
+ * resultado por postMessage e esta página grava em artifacts/…/placement-tests.
  */
-export default function PlacementKids() {
+export default function PlacementPublic() {
+  const { test } = useParams();
+  const cfg = PLACEMENT_TESTS[test];
   const frame = useRef(null);
 
   useEffect(() => {
-    document.title = 'SpeakUp Kids · Placement Test';
+    if (!cfg) return undefined;
+    document.title = cfg.titulo;
     const onMessage = async (ev) => {
       if (ev.origin !== window.location.origin) return;
       if (ev.source !== frame.current?.contentWindow) return;
       if (ev.data?.type !== 'su-placement-result') return;
       let ok = false;
       try {
-        await addDoc(collection(db, 'artifacts', APP_ID, 'public', 'data', PLACEMENT_COLLECTION), { ...montarResultado(ev.data.payload || {}), createdAt: serverTimestamp() });
+        await addDoc(collection(db, 'artifacts', APP_ID, 'public', 'data', PLACEMENT_COLLECTION), { ...montarResultado(ev.data.payload || {}, cfg.id), createdAt: serverTimestamp() });
         ok = true;
       } catch (err) {
-        console.error('[PlacementKids] Erro ao gravar resultado:', err);
+        console.error('[PlacementPublic] Erro ao gravar resultado:', err);
       }
       frame.current?.contentWindow?.postMessage({ type: 'su-placement-saved', ok }, window.location.origin);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, []);
+  }, [cfg]);
 
+  if (!cfg) return <Navigate to="/" replace />;
   return (
     <iframe
       ref={frame}
-      src="/placement/kids-test.html"
-      title="SpeakUp Kids · Placement Test"
+      src={cfg.src}
+      title={cfg.titulo}
       className="fixed inset-0 w-full h-full border-0"
       allow="autoplay"
     />

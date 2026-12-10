@@ -271,6 +271,55 @@ service cloud.firestore {
       allow read, update, delete: if isAdminOrSecretaria();
     }
 
+    // ── Placement tests (testes de nivelamento públicos) ──────────────────
+    // Os testes rodam em /placement/<teste> sem login e gravam UM documento
+    // com o resultado e o contato (lead). Ninguém de fora lê nem altera:
+    // leitura, edição e exclusão ficam no catch-all de admin/secretaria.
+    // Kids grava childName + parentName; Adults/Teens gravam studentName.
+    function placementResultadoValido(d) {
+      return d.status == 'novo' &&
+        d.consentimentoLGPD == true &&
+        d.createdAt == request.time &&
+        d.phone is string && d.phone.size() >= 10 && d.phone.size() <= 20 &&
+        d.band is string && d.band.size() <= 60 &&
+        d.cefr is string && d.cefr.size() <= 40 &&
+        d.position is string && d.position.size() <= 40 &&
+        d.bandIndex is int && d.bandIndex >= 0 && d.bandIndex <= 7 &&
+        d.theta is number &&
+        d.se is number &&
+        d.probs is list && d.probs.size() <= 8 &&
+        d.skills is map &&
+        d.nItems is int && d.nItems <= 60 &&
+        d.nCorrect is int &&
+        d.durationMs is int &&
+        d.responses is list && d.responses.size() <= 60;
+    }
+    match /artifacts/{appId}/public/data/placement-tests/{docId} {
+      allow create: if placementResultadoValido(request.resource.data) && (
+        (
+          request.resource.data.keys().hasOnly(['test', 'version', 'childName', 'parentName', 'phone',
+            'consentimentoLGPD', 'theta', 'se', 'bandIndex', 'band', 'cefr', 'position', 'probs', 'skills',
+            'nItems', 'nCorrect', 'durationMs', 'responses', 'status', 'source', 'createdAt']) &&
+          request.resource.data.test == 'kids' &&
+          request.resource.data.source == 'placement-kids' &&
+          request.resource.data.childName is string &&
+          request.resource.data.childName.size() >= 2 && request.resource.data.childName.size() <= 120 &&
+          request.resource.data.parentName is string &&
+          request.resource.data.parentName.size() >= 2 && request.resource.data.parentName.size() <= 120
+        ) || (
+          request.resource.data.keys().hasOnly(['test', 'version', 'studentName', 'parentName', 'selfLevel', 'phone',
+            'consentimentoLGPD', 'theta', 'se', 'bandIndex', 'band', 'cefr', 'position', 'probs', 'skills',
+            'nItems', 'nCorrect', 'durationMs', 'responses', 'status', 'source', 'createdAt']) &&
+          request.resource.data.test in ['adults', 'teens'] &&
+          request.resource.data.source == 'placement-' + request.resource.data.test &&
+          request.resource.data.studentName is string &&
+          request.resource.data.studentName.size() >= 2 && request.resource.data.studentName.size() <= 120 &&
+          request.resource.data.parentName is string && request.resource.data.parentName.size() <= 120 &&
+          request.resource.data.selfLevel is string && request.resource.data.selfLevel.size() <= 40
+        )
+      );
+    }
+
     // ── Certificados (verificação pública) ────────────────────────────────
     // Quem tem o código (do PDF/QR) consulta um certificado por `get`; a
     // coleção não pode ser listada por ninguém sem login (o código é aleatório,

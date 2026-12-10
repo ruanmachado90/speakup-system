@@ -13,6 +13,7 @@ import HighlightStrip from '../components/dashboard/HighlightStrip';
 import MiniCalendar from '../components/dashboard/MiniCalendar';
 import RecentEnrollments from '../components/dashboard/RecentEnrollments';
 import DashboardSecretaria from './DashboardSecretaria';
+import PlacementAviso from '../components/placement/PlacementAviso';
 
 const HIDE_VALUES_KEY = 'speakup:dashboard:hideValues';
 const MESES_CURTO = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -496,9 +497,10 @@ const DashboardGestao = ({
  * hook do Gestão pode rodar condicionalmente por trás de um `role` que, na
  * prática, nunca muda durante uma sessão montada, mas não vale o risco).
  */
-export const Dashboard = (props) => {
-  if (props.role === 'secretaria') {
-    return (
+export const Dashboard = (props) => (
+  <>
+    {(props.role === 'admin' || props.role === 'secretaria') && <PlacementAviso />}
+    {props.role === 'secretaria' ? (
       <DashboardSecretaria
         stats={props.stats}
         monthlyData={props.monthlyData}
@@ -507,9 +509,8 @@ export const Dashboard = (props) => {
         dashboardRange={props.dashboardRange}
         dataLoading={props.dataLoading}
       />
-    );
-  }
-  return <DashboardGestao {...props} />;
-};
+    ) : <DashboardGestao {...props} />}
+  </>
+);
 
 export default Dashboard;

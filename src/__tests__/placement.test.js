@@ -5,7 +5,7 @@ describe('placement test Kids', () => {
   it('guarda só os campos esperados, com tipos e tamanhos limitados', () => {
     const doc = montarResultado({
       childName: '  Laura Souza ', parentName: 'Ana', phone: '(32) 99999-0000', consentimentoLGPD: true,
-      theta: 0.5123, se: 0.31, bandIndex: 3, band: 'Wider World 1', cefr: 'A1+ / A2', position: 'meio do livro',
+      theta: 0.5123, se: 0.31, bandIndex: 3, band: 'Teens 2', cefr: 'A1+ / A2', position: 'meio do livro',
       probs: [0, 0.01, 0.2, 0.7, 0.09], skills: { L: { n: 5, ok: 4 }, G: { n: 15, ok: 10 } },
       nItems: 40, nCorrect: 28, durationMs: 900000.7,
       responses: [{ id: 'L01', s: 'L', b: -2.3, ok: true, ans: 1, plays: 2, ms: 3000, q: 'x'.repeat(200), extra: 'nao' }],
@@ -92,11 +92,11 @@ describe('turmas sugeridas pelo placement', () => {
     expect(turmasParaFaixa(turmas, PLACEMENT_TESTS.adults.bands[4].turmas).map((t) => t.id)).toEqual(['f']);
   });
 
-  it('Kids Fly High 1 → Kids book 1 e Kids sem book', () => {
+  it('Kids 1 → turmas Kids book 1 e Kids sem book', () => {
     expect(turmasParaFaixa(turmas, PLACEMENT_TESTS.kids.bands[0].turmas).map((t) => t.id).sort()).toEqual(['d', 'e']);
   });
 
-  it('Kids Wider World 1 → Teens book 2', () => {
+  it('Kids: Teens 2 → turmas Teens book 2', () => {
     expect(turmasParaFaixa(turmas, PLACEMENT_TESTS.kids.bands[3].turmas).map((t) => t.id)).toEqual(['c']);
   });
 });

@@ -34,7 +34,7 @@ export default function PlacementAviso() {
           {novos.length === 1 ? 'Novo resultado de placement test' : `${novos.length} novos resultados de placement test`}
         </span>
         <span className="block text-su-sm text-content-muted truncate">
-          {nomeAluno(ultimo)} · {testeDo(ultimo).nome} · {ultimo.band} ({ultimo.cefr}){novos.length > 1 ? ` e mais ${novos.length - 1}` : ''}
+          {nomeAluno(ultimo)} · {testeDo(ultimo).nome} · {(testeDo(ultimo).bands[ultimo.bandIndex] || {}).book || ultimo.band} ({ultimo.cefr}){novos.length > 1 ? ` e mais ${novos.length - 1}` : ''}
         </span>
       </span>
       <span className="shrink-0 text-su-sm font-semibold text-accent flex items-center gap-1">Ver resultados <ChevronRight size={16} /></span>

@@ -29,7 +29,7 @@ function BandPill({ r }) {
   const b = banda(r);
   return (
     <span className="inline-flex items-center rounded-pill px-2.5 py-1 text-su-xs font-semibold whitespace-nowrap" style={{ background: b.bg, color: b.fg }}>
-      {r.band || b.book}
+      {b.book}
     </span>
   );
 }
@@ -118,7 +118,7 @@ export default function PlacementTests() {
         interest: t.interest,
         level: b.nivelLead,
         status: 'novo',
-        notes: `Placement test ${t.nome} (${data}): ${r.band} · ${r.cefr}${r.position ? ` · ${r.position}` : ''}.${r.parentName ? ` Responsável: ${r.parentName}.` : ''}${r.selfLevel ? ` Disse que o inglês está: ${r.selfLevel}.` : ''}${r.turmaNome ? ` Turma indicada: ${r.turmaNome}.` : ''}`,
+        notes: `Placement test ${t.nome} (${data}): ${b.book} · ${r.cefr}${r.position ? ` · ${r.position}` : ''}.${r.parentName ? ` Responsável: ${r.parentName}.` : ''}${r.selfLevel ? ` Disse que o inglês está: ${r.selfLevel}.` : ''}${r.turmaNome ? ` Turma indicada: ${r.turmaNome}.` : ''}`,
         source: r.source || `placement-${t.id}`,
         placementId: r.id,
         createdAt: Date.now(),
@@ -268,7 +268,7 @@ function Relatorio({ r, onClose, onLead, salvandoLead, onNotas, onIndicar, onExc
         <div className="grid md:grid-cols-2 gap-4">
           <div className="rounded-su-md p-5" style={{ background: b.bg, color: b.fg }}>
             <p className="text-su-xs font-semibold uppercase tracking-caps opacity-80">Turma recomendada</p>
-            <p className="font-display font-extrabold text-2xl mt-1">{r.band}</p>
+            <p className="font-display font-extrabold text-2xl mt-1">{b.book}</p>
             <p className="text-su-sm opacity-90">{r.cefr}</p>
             {r.position && <p className="mt-3 inline-block rounded-pill px-3 py-1 text-su-xs font-semibold bg-gr-white" style={{ color: 'var(--ink)' }}>Entrar no {r.position}</p>}
             {b.nota && <p className="mt-2 text-su-sm opacity-90">{b.nota}</p>}

@@ -25,7 +25,7 @@ const CAT_ICONS = {
 const FAIXA_RANGES = { 'A+': '95–100', 'A': '90–94', 'B+': '85–89', 'B': '80–84', 'C+': '75–79', 'C': '70–74', 'C-': '60–69', 'D': '50–59', 'F': '< 50' };
 
 const STYLE = `
-:root{--blue:#0e48fe;--blue-06:rgba(14,72,254,.06);--blue-10:rgba(14,72,254,.10);--orange:#fc6e1f;--red:#f30961;--success:#16a34a;--muted:#525a68;--hint:#64748b;--title:'Plus Jakarta Sans',sans-serif;--body:'Montserrat',sans-serif;}
+:root{--blue:#0e48fe;--blue-06:rgba(14,72,254,.06);--blue-10:rgba(14,72,254,.10);--orange:#fc6e1f;--red:#f30961;--success:#16a34a;--muted:#525a68;--hint:#64748b;--title:'Manrope',sans-serif;--body:'Source Sans 3',sans-serif;}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 @page{size:A4 portrait;margin:12mm 14mm}
 html{background:#d6dde8}
@@ -281,7 +281,7 @@ export function buildBoletimHTML(params) {
   return `<!DOCTYPE html><html lang="pt-BR"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Boletim — ${params.student.name}</title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>${STYLE}
 @media print{ #${circleId}{stroke-dashoffset:${circOffset}!important} }
 </style></head><body>
@@ -305,7 +305,7 @@ export function buildBoletimLoteHTML(itemsParams, tituloDoc = 'Boletins da turma
   return `<!DOCTYPE html><html lang="pt-BR"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${tituloDoc}</title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>${STYLE}</style></head><body>
 ${bodies}
 </body></html>`;

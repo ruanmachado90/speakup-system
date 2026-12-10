@@ -81,9 +81,9 @@ export default function FrequenciaAlunoModal({ aluno, aulas, turma: turmaAtual, 
 <head>
 <meta charset="UTF-8">
 <title>Frequência — ${nomeAluno}</title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--B:#0e48fe;--B06:rgba(14,72,254,0.06);--B10:rgba(14,72,254,0.10);--wh:#fff;--bd:rgba(0,0,0,0.07);--t1:#111827;--t2:#6b7280;--th:#9ca3af;--pg:#edf2f8;--f1:'Plus Jakarta Sans',sans-serif;--f2:'Montserrat',sans-serif}
+:root{--B:#0e48fe;--B06:rgba(14,72,254,0.06);--B10:rgba(14,72,254,0.10);--wh:#fff;--bd:rgba(0,0,0,0.07);--t1:#111827;--t2:#6b7280;--th:#9ca3af;--pg:#edf2f8;--f1:'Manrope',sans-serif;--f2:'Source Sans 3',sans-serif}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{font-family:var(--f2);background:var(--pg);display:flex;align-items:flex-start;justify-content:center;padding:20px 16px 28px;-webkit-font-smoothing:antialiased}
 .bol{width:860px;max-width:100%;background:var(--wh);border-radius:20px;overflow:hidden;box-shadow:0 10px 40px rgba(15,23,42,0.08)}

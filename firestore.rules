@@ -294,6 +294,19 @@ service cloud.firestore {
         d.durationMs is int &&
         d.responses is list && d.responses.size() <= 60;
     }
+    // Teste por etapas (Adults v2+): campos a mais, todos opcionais.
+    function placementEtapasValido(d) {
+      return (!('stage' in d) || (d.stage is int && d.stage >= 1 && d.stage <= 5)) &&
+        (!('startLevel' in d) || (d.startLevel is string && d.startLevel.size() <= 4)) &&
+        (!('stageAcc' in d) || (d.stageAcc is list && d.stageAcc.size() <= 5)) &&
+        (!('ceiling' in d) || d.ceiling is bool) &&
+        (!('confidence' in d) || (d.confidence is int && d.confidence >= 0 && d.confidence <= 100)) &&
+        (!('confNear' in d) || (d.confNear is int && d.confNear >= 0 && d.confNear <= 100)) &&
+        (!('confFactors' in d) || (d.confFactors is list && d.confFactors.size() <= 10)) &&
+        (!('levelStats' in d) || (d.levelStats is map && d.levelStats.size() <= 9)) &&
+        (!('rule60' in d) || (d.rule60 is string && d.rule60.size() <= 4)) &&
+        (!('elapsedMs' in d) || d.elapsedMs is int);
+    }
     match /artifacts/{appId}/public/data/placement-tests/{docId} {
       allow create: if placementResultadoValido(request.resource.data) && (
         (
@@ -309,7 +322,10 @@ service cloud.firestore {
         ) || (
           request.resource.data.keys().hasOnly(['test', 'version', 'studentName', 'parentName', 'selfLevel', 'phone',
             'consentimentoLGPD', 'theta', 'se', 'bandIndex', 'band', 'cefr', 'position', 'probs', 'skills',
-            'nItems', 'nCorrect', 'durationMs', 'responses', 'status', 'source', 'createdAt']) &&
+            'nItems', 'nCorrect', 'durationMs', 'responses', 'status', 'source', 'createdAt',
+            'startLevel', 'stage', 'stageAcc', 'ceiling', 'confidence', 'confNear', 'confFactors', 'levelStats',
+            'rule60', 'elapsedMs']) &&
+          placementEtapasValido(request.resource.data) &&
           request.resource.data.test in ['adults', 'teens'] &&
           request.resource.data.source == 'placement-' + request.resource.data.test &&
           request.resource.data.studentName is string &&

@@ -1,53 +1,43 @@
 /* =====================================================================
-   SpeakUp · Placement Test (motor comum Adults / Teens)
-   O banco e as faixas vêm de tests/<id>.js (window.PT_TEST).
-   Modelo: TRI 3PL (a=1,5, chute c=0,25), estimativa EAP. Seleção por máxima
-   informação (Grammar/Vocabulary) e por conjunto mais próximo do nível
-   (Listening/Reading: uma gravação ou um texto com 3–4 perguntas).
-   Sem correção na tela (é nivelamento): o aluno ganha XP por responder,
-   medalha por seção e vê o nível CEFR no fim. O resultado vai para o gestão
-   por postMessage (página /placement/<id>, que grava no Firestore).
+   SpeakUp · Placement Test (tela do aluno, comum a Adults / Teens)
+   Banco e faixas: tests/<id>.js (window.PT_TEST). Regras: engine.js.
+   O teste é por etapas: cada etapa tem questões de alguns níveis; quem vai
+   bem desbloqueia a próxima (mais difícil). Sem correção na tela (é
+   nivelamento). XP = 10 por questão respondida (inclusive "Não sei") e 50
+   por etapa desbloqueada; não depende de acertar e não entra no resultado.
+   O resultado vai para o gestão por postMessage (página /placement/<id>).
    ===================================================================== */
 (function () {
   'use strict';
   const T = window.PT_TEST;
-  const CFG = { a: 1.5, c: 0.25, priorMu: -0.2, priorSD: 1.3, xp: 10, xpSection: 50 };
+  const E = window.PTEngine.create(T);
+  const XP = { item: 10, stage: 50 };
   const KEY = 'su_pt_' + T.id + '_v' + T.version;
   const EMBED = window.parent !== window;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-  /* ---------- Banco ---------- */
-  const ITEMS = T.items.slice();
-  const SETS = T.sets.filter((st) => st.items.every((it) => Number.isInteger(it.a)));   // sem gabarito → fica fora
-  SETS.forEach((st) => { st.b = st.items.reduce((a, it) => a + it.b, 0) / st.items.length; st.items.forEach((it) => { it.s = st.s; it.set = st.id; }); });
-  const ALL = ITEMS.concat(...SETS.map((st) => st.items));
-  const byId = Object.fromEntries(ALL.map((it) => [it.id, it]));
-  const SECTIONS = T.sections.filter((sc) => sc.n ? ITEMS.some((i) => i.s === sc.key) : SETS.some((st) => st.s === sc.key));
-  const unitsOf = (sc) => sc.n || sc.sets;
-  const TOTAL_Q = SECTIONS.reduce((a, sc) => a + (sc.n || sc.sets * avgSet(sc.key)), 0);
-  function avgSet(k) { const ss = SETS.filter((s) => s.s === k); return Math.round(ss.reduce((a, s) => a + s.items.length, 0) / ss.length); }
-
-  /* ---------- TRI ---------- */
-  const GRID = []; for (let t = -4; t <= 4.0001; t += 0.05) GRID.push(+t.toFixed(2));
-  const P = (t, b) => CFG.c + (1 - CFG.c) / (1 + Math.exp(-CFG.a * (t - b)));
-  const info = (t, b) => { const p = P(t, b), q = 1 - p; return (CFG.a ** 2 * (p - CFG.c) ** 2 * q) / ((1 - CFG.c) ** 2 * p); };
-  function eap(resp) {
-    let w = GRID.map((t) => Math.exp(-0.5 * ((t - CFG.priorMu) / CFG.priorSD) ** 2));
-    resp.forEach((r) => { w = w.map((x, i) => { const p = P(GRID[i], r.b); return x * (r.ok ? p : 1 - p); }); });
-    const s = w.reduce((a, b) => a + b, 0) || 1; w = w.map((x) => x / s);
-    const m = w.reduce((a, x, i) => a + x * GRID[i], 0);
-    const v = w.reduce((a, x, i) => a + x * (GRID[i] - m) ** 2, 0);
-    return { theta: m, se: Math.sqrt(v), w };
-  }
-  const bandOf = (t) => Math.max(0, T.bands.findIndex((b) => t >= b.lo && t < b.hi));
+  const SEC = Object.fromEntries(T.sections.map((s) => [s.key, s]));
+  const NSTAGES = T.stages.length;
+  const MAX_UNIT_MS = 10 * 60000;                   // tempo ativo: cada tela conta no máximo 10 min
 
   /* ---------- Estado (salvo no aparelho para continuar depois) ---------- */
   let S = fresh();
-  function fresh() { return { v: 1, student: null, resp: [], used: [], sec: 0, done: 0, xp: 0, start: -0.2, t0: 0, finished: false, sent: false, started: Date.now() }; }
+  function fresh() { return { v: 2, student: null, es: null, cur: null, xp: 0, activeMs: 0, finished: false, sent: false, started: Date.now(), ended: 0 }; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* modo privado */ } };
-  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
-  const theta = () => (S.resp.length >= 3 ? eap(S.resp).theta : S.start);
+  const load = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); return o && o.v === 2 ? o : null; } catch (e) { return null; } };
+
+  /* ---------- WhatsApp brasileiro ---------- */
+  const DDD = new Set('11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99'.split(' '));
+  function phoneError(raw) {
+    let d = String(raw).replace(/\D/g, '');
+    if ((d.length === 12 || d.length === 13) && d.startsWith('55')) d = d.slice(2);
+    if (d.length !== 10 && d.length !== 11) return 'Digite o WhatsApp com DDD, por exemplo (32) 99999-9999.';
+    if (!DDD.has(d.slice(0, 2))) return 'Esse DDD não existe. Confira o número.';
+    if (d.length === 11 && d[2] !== '9') return 'Celular com 11 dígitos começa com 9 depois do DDD.';
+    if (d.length === 10 && !/[2-5]/.test(d[2])) return 'Faltou o 9 do celular? Confira o número.';
+    if (/^(\d)\1+$/.test(d.slice(2))) return 'Confira o número do WhatsApp.';
+    return '';
+  }
 
   /* ---------- Ícones ---------- */
   const IC = {
@@ -56,10 +46,14 @@
     L: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg>',
     R: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    unlock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',
+    star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>',
     play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
     pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>',
     trophy: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h10v2h3a1 1 0 0 1 1 1v2a5 5 0 0 1-4.6 5A5 5 0 0 1 13 16.9V19h3v2H8v-2h3v-2.1A5 5 0 0 1 7.6 13 5 5 0 0 1 3 8V6a1 1 0 0 1 1-1h3zm0 4H5v1a3 3 0 0 0 2 2.8zm10 0v3.8A3 3 0 0 0 19 8V7z"/></svg>',
   };
+  const stageLen = (k) => T.stages[k].plan.reduce((a, p) => a + (p.length > 1 ? 2 : 1), 0);
 
   /* ===================== Página inicial ===================== */
   function initLanding() {
@@ -68,9 +62,10 @@
     $('lpEyebrow').textContent = T.landing.eyebrow;
     $('lpH1').innerHTML = T.landing.h1;
     $('lpLead').textContent = T.landing.lead;
-    $('lpLevels').textContent = T.bands.map((b) => b.cefr).join(' · ');
-    const mins = SECTIONS.reduce((a, s) => a + s.min, 0);
-    $('lpFacts').innerHTML = `<li><b>~${TOTAL_Q}</b> questões</li><li><b>${mins - 3}–${mins + 3}</b> min</li><li>${SECTIONS.map((s) => s.name).join(', ')}</li>`;
+    $('lpLevels').textContent = T.levels.join(' · ');
+    const minQ = stageLen(0), maxQ = T.maxItems;
+    $('lpFacts').innerHTML = `<li><b>${minQ}–${maxQ}</b> questões</li><li><b>10–30</b> min, conforme o nível</li><li>${NSTAGES} etapas</li>`;
+    $('lpTime').textContent = 'Leva de 10 a 30 minutos: quem vai bem desbloqueia mais etapas. Faça num lugar tranquilo, com fone de ouvido.';
     if (T.askParent) {
       $('fParentBox').classList.remove('hidden');
       $('fNameLbl').textContent = 'Nome do aluno';
@@ -87,14 +82,13 @@
     $('btnStart').onclick = start;
 
     const old = load();
-    if (old && old.student && !old.finished && Date.now() - old.started < 3 * 864e5 && old.resp.length) {
+    if (old && old.student && !old.finished && Date.now() - old.started < 3 * 864e5 && old.es && old.es.resp.length) {
       $('resumeBox').classList.remove('hidden');
-      $('resumeTxt').textContent = `${old.student.name.split(' ')[0]}, você já respondeu ${old.resp.length} questões.`;
-      $('btnResume').onclick = () => { S = old; enterApp(); sectionIntro(false); };
+      $('resumeTxt').textContent = `${old.student.name.split(' ')[0]}, você já respondeu ${old.es.resp.length} questões.`;
+      $('btnResume').onclick = () => { S = old; enterApp(); nextUnit(); };
       $('btnDiscard').onclick = () => { localStorage.removeItem(KEY); $('resumeBox').classList.add('hidden'); };
     } else if (old && old.finished && old.student && !old.sent && EMBED) {
-      // terminou mas o envio falhou: tenta de novo
-      S = old; enterApp(); showResult();
+      S = old; enterApp(); showResult();                 // terminou mas o envio falhou: tenta de novo
     }
   }
 
@@ -102,22 +96,21 @@
     const name = $('fName').value.trim().replace(/\s+/g, ' ');
     const parent = T.askParent ? $('fParent').value.trim() : '';
     const phone = $('fPhone').value.trim();
-    const digits = phone.replace(/\D/g, '');
     const selfEl = $('fSelf').querySelector('[aria-checked="true"]');
-    const err = name.length < 3 ? 'Digite o seu nome completo.'
+    const err = name.length < 3 || !name.includes(' ') ? 'Digite o seu nome completo (nome e sobrenome).'
       : T.askParent && parent.length < 3 ? 'Digite o nome do responsável.'
-      : digits.length < 10 || digits.length > 13 ? 'Digite um WhatsApp válido, com DDD.'
-      : !selfEl ? 'Escolha como está o seu inglês hoje.'
-      : !$('fConsent').checked ? 'Marque a autorização de contato para continuar.' : '';
+      : phoneError(phone)
+      || (!selfEl ? 'Escolha como está o seu inglês hoje.'
+      : !$('fConsent').checked ? 'Marque a autorização de contato para continuar.' : '');
     $('fErr').textContent = err;
     if (err) return;
     const self = T.selfLevels[+selfEl.dataset.i];
     S = fresh();
     S.student = { name, parent, phone, self: self.label };
-    S.start = self.theta;
+    S.es = E.fresh(self.start);
     save();
     enterApp();
-    sectionIntro(false);
+    stageIntro(false);
   }
 
   function enterApp() {
@@ -128,10 +121,14 @@
   }
 
   /* ===================== Progresso / XP ===================== */
-  function drawProgress() {
-    $('prog').innerHTML = SECTIONS.map((sc, i) => {
-      const pct = i < S.sec ? 100 : i > S.sec ? 0 : Math.round(S.done / unitsOf(sc) * 100);
-      return `<div class="ps ${i < S.sec ? 'done' : i === S.sec ? 'cur' : ''}"><div class="pt"><i style="width:${pct}%"></i></div><span class="pn">${sc.name}</span></div>`;
+  function drawProgress(final) {
+    const es = S.es;
+    $('prog').innerHTML = T.stages.map((st, k) => {
+      const done = final ? k <= es.stage : k < es.stage;
+      const cur = !final && k === es.stage;
+      const pct = done ? 100 : cur ? Math.round(Math.min(1, es.slot / st.plan.length) * 100) : 0;
+      const locked = !done && !cur;
+      return `<div class="ps ${done ? 'done' : cur ? 'cur' : 'locked'}"><div class="pt"><i style="width:${pct}%"></i></div><span class="pn">${locked ? IC.lock : ''}${esc(st.name)}</span></div>`;
     }).join('');
   }
   function addXP(n, fromEl) {
@@ -146,79 +143,73 @@
   }
   let toastT;
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600); }
-  const CHEERS = ['Nice! Keep going 💪', 'You’re doing great!', 'Great rhythm! 🔥', 'Almost there!', 'Halfway there! 🎉'];
-  function cheer() {
-    const n = S.resp.length;
-    if (n === Math.round(TOTAL_Q / 2)) return toast(CHEERS[4]);
-    if (n && n % 6 === 0) toast(CHEERS[(n / 6) % 4]);
-  }
+  const CHEERS = ['Nice! Keep going 💪', 'You’re doing great!', 'Great rhythm! 🔥', 'Keep it up! ⭐'];
+  function cheer() { const n = S.es.resp.length; if (n && n % 6 === 0) toast(CHEERS[(n / 6) % 4]); }
 
-  /* ===================== Intro de seção (trilha) ===================== */
-  function sectionIntro(justFinished) {
-    const sc = SECTIONS[S.sec];
+  /* ===================== Intro de etapa (trilha) ===================== */
+  function stageIntro(unlocked) {
+    const k = S.es.stage, st = T.stages[k];
     drawProgress();
     dock(false);
-    if (S.done > 0 && S.done < unitsOf(sc)) return nextUnit();   // retomando no meio da seção
-    const prev = SECTIONS[S.sec - 1];
-    const count = sc.n ? `${sc.n} questões` : `${sc.sets} ${sc.key === 'L' ? 'áudios' : 'textos'} · ${sc.sets * avgSet(sc.key)} questões`;
+    const prev = T.stages[k - 1];
     $('stage').innerHTML = `<section class="screen intro narrow">
-      ${justFinished && prev ? `<div class="badge-pop">${IC.check} ${esc(prev.name)} complete! +${CFG.xpSection} XP</div>` : ''}
-      <div class="path">${SECTIONS.map((x, i) => `${i ? `<span class="link ${i <= S.sec ? 'done' : ''}"></span>` : ''}<div class="node ${i < S.sec ? 'done' : i === S.sec ? 'cur' : ''}"><span class="dot">${i < S.sec ? IC.check : IC[x.key]}</span><span class="nm">${esc(x.name)}</span></div>`).join('')}</div>
-      <span class="kicker">Part ${S.sec + 1} of ${SECTIONS.length}</span>
-      <h1>${esc(sc.name)}</h1>
-      <p class="sub">${esc(sc.pt)}</p>
-      <div class="meta"><span>${count}</span><span>~${sc.min} min</span>${sc.key === 'L' ? '<span>🎧 Use fone de ouvido</span>' : ''}</div>
-      <p class="tip">${esc(sc.tip)}</p>
-      <button class="btn3d big" id="btnGo">${S.sec === 0 ? 'Start' : 'Let’s go'}</button>
+      ${unlocked && prev ? `<div class="badge-pop">${IC.unlock} ${esc(prev.name)} concluída! ${esc(st.name)} desbloqueada · +${XP.stage} XP</div>` : ''}
+      <div class="path">${T.stages.map((x, i) => `${i ? `<span class="link ${i <= k ? 'done' : ''}"></span>` : ''}<div class="node ${i < k ? 'done' : i === k ? 'cur' : 'locked'}"><span class="dot">${i < k ? IC.check : i === k ? IC.star : IC.lock}</span><span class="nm">${esc(x.name)}</span><span class="lv">${esc(x.levels)}</span></div>`).join('')}</div>
+      <span class="kicker">${esc(st.name)} de ${NSTAGES}</span>
+      <h1>${k === 0 ? 'Let’s start!' : k === NSTAGES - 1 ? 'Final stage!' : 'Level up!'}</h1>
+      <p class="sub">Questões de nível ${esc(st.levels)}</p>
+      <div class="meta"><span>~${stageLen(k)} questões</span><span>${IC.G.replace('<svg', '<svg class="mi"')} Grammar</span><span>${IC.V.replace('<svg', '<svg class="mi"')} Vocabulary</span><span>${IC.L.replace('<svg', '<svg class="mi"')} Listening</span><span>${IC.R.replace('<svg', '<svg class="mi"')} Reading</span></div>
+      <p class="tip">${k === 0
+        ? 'As questões ficam mais difíceis quando você acerta e mais fáceis quando erra. Se não souber, toque em <b>Não sei</b>: é melhor do que chutar.'
+        : 'Você foi bem e desbloqueou questões mais difíceis. Errar aqui é normal: é assim que o teste encontra o seu nível.'}</p>
+      <button class="btn3d big" id="btnGo">${k === 0 ? 'Start' : 'Let’s go'}</button>
     </section>`;
     $('btnGo').onclick = nextUnit;
     $('btnGo').focus();
     window.scrollTo(0, 0);
   }
 
-  /* ===================== Seleção adaptativa ===================== */
+  /* ===================== Próxima unidade ===================== */
   function nextUnit() {
-    const sc = SECTIONS[S.sec];
-    const t = theta();
-    if (sc.n) {
-      const aim = S.resp.length < 2 ? t - 0.4 : t;           // começa um pouco abaixo para dar confiança
-      const pool = ITEMS.filter((it) => it.s === sc.key && !S.used.includes(it.id))
-        .map((it) => ({ it, inf: info(aim, it.b) })).sort((x, y) => y.inf - x.inf);
-      const k = Math.min(pool.length, 3);                       // controle de exposição
-      return renderItem(pool[Math.floor(Math.random() * k)].it);
+    drawProgress();
+    let u = null;
+    if (S.cur) {                                            // retomando: mostra a mesma tela
+      u = S.cur.type === 'item' ? { type: 'item', item: E.byId[S.cur.id] }
+        : { type: 'set', set: E.SETS.find((x) => x.id === S.cur.set), items: S.cur.items.map((id) => E.byId[id]) };
+      if (!u.item && !(u.set && u.items.every(Boolean))) u = null;
     }
-    const pool = SETS.filter((st) => st.s === sc.key && !S.used.includes(st.id)).sort((x, y) => Math.abs(x.b - t) - Math.abs(y.b - t));
-    return renderSet(pool[0]);
+    if (!u) u = E.next(S.es);
+    if (!u) { S.es.done = true; return finish(); }
+    S.cur = u.type === 'item' ? { type: 'item', id: u.item.id } : { type: 'set', set: u.set.id, items: u.items.map((x) => x.id) };
+    save();
+    return u.type === 'item' ? renderItem(u.item) : renderSet(u.set, u.items);
   }
 
-  function afterUnit() {
-    const sc = SECTIONS[S.sec];
-    S.done += 1;
-    if (S.done >= unitsOf(sc)) {
-      S.sec += 1; S.done = 0;
-      if (S.sec >= SECTIONS.length) { S.finished = true; save(); return showResult(); }
-      addXP(CFG.xpSection, $('prog'));
-      save();
-      return sectionIntro(true);
-    }
+  function afterUnit(t0) {
+    S.activeMs += Math.min(Date.now() - t0, MAX_UNIT_MS);
+    S.cur = null;
+    const r = E.advance(S.es);
     save();
-    drawProgress();
+    if (r === 'end') return finish();
+    if (r === 'stage') { addXP(XP.stage, $('prog')); save(); return stageIntro(true); }
     cheer();
     nextUnit();
   }
 
+  function finish() { S.finished = true; S.ended = Date.now(); save(); showResult(); }
+
   /* ===================== Questão única (Grammar / Vocabulary) ===================== */
   function shuffle(n) { const o = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; }
   const gapHtml = (q, fill) => esc(q).replace('___', `<span class="gap ${fill ? 'filled' : ''}">${fill ? esc(fill) : '&nbsp;'}</span>`);
+  const kicker = (k) => `<span class="kicker">${IC[k].replace('<svg', '<svg class="ic"')} ${esc(SEC[k].name)}</span><span class="qnum">Question ${S.es.resp.length + 1}</span>`;
 
   function renderItem(it) {
-    const sc = SECTIONS[S.sec];
     const order = shuffle(it.opts.length);
     let sel = null;
     const t0 = Date.now();
     $('stage').innerHTML = `<section class="screen narrow">
-      <span class="kicker">${IC[sc.key].replace('<svg', '<svg class="ic"')} ${esc(sc.name)}</span><span class="qnum">${S.done + 1} / ${sc.n}</span>
-      <p class="q-prompt">Complete the sentence.</p>
+      ${kicker(it.skill)}
+      <p class="q-prompt">${it.q.includes('___') ? 'Complete the sentence.' : 'Choose the best answer.'}</p>
       <p class="q-text" id="qText">${gapHtml(it.q)}</p>
       <div class="opts" role="radiogroup">${order.map((i, k) => `<button class="opt" role="radio" aria-checked="false" data-i="${i}"><span class="k">${'ABCD'[k]}</span><span>${esc(it.opts[i])}</span></button>`).join('')}</div>
     </section>`;
@@ -235,20 +226,15 @@
       if (n >= 0 && opts[n]) pick(opts[n]);
       if (e.key === 'Enter' && sel !== null) submit();
     };
-    const submit = () => { answer(it, sel, t0); addXP(CFG.xp); afterUnit(); };
-    dock(true, '', submit, () => { answer(it, -1, t0); afterUnit(); });
+    const submit = () => { E.answer(S.es, it, sel, { ms: Date.now() - t0 }); addXP(XP.item); afterUnit(t0); };
+    const skip = () => { E.answer(S.es, it, -1, { ms: Date.now() - t0 }); addXP(XP.item, $('btnSkip')); afterUnit(t0); };
+    dock(true, '', submit, skip);
     window.scrollTo(0, 0);
-  }
-
-  function answer(it, ans, t0, plays) {
-    S.used.push(it.id);
-    S.resp.push({ id: it.id, s: it.s, b: it.b, ok: ans === it.a, ans, ms: Date.now() - t0, plays: plays || 0 });
   }
 
   /* ===================== Conjunto (Listening / Reading) ===================== */
   let audio = null;
-  function renderSet(st) {
-    const sc = SECTIONS[S.sec];
+  function renderSet(st, items) {
     const t0 = Date.now();
     const ans = {};
     let plays = 0;
@@ -261,11 +247,11 @@
       : `<div class="text-card ${st.kind || ''}">${st.head ? `<div class="hd">${st.head.map(([k, v]) => `<div>${k ? `<b>${esc(k)}:</b>` : ''}${esc(v)}</div>`).join('')}</div>` : ''}
         <div class="bd">${st.kind === 'article' ? `<h3>${esc(st.title)}</h3>` : ''}${st.txt.split('\n\n').map((p) => `<p>${esc(p).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>`).join('')}</div></div>`;
     $('stage').innerHTML = `<section class="screen">
-      <span class="kicker">${IC[sc.key].replace('<svg', '<svg class="ic"')} ${esc(sc.name)}</span><span class="qnum">${isL ? 'Audio' : 'Text'} ${S.done + 1} / ${sc.sets}</span>
+      ${kicker(st.s)}
       <div class="set ${isL ? 'listening' : 'reading'}">
         <div class="src"><h2>${esc(isL ? st.title : 'Read: ' + st.title.charAt(0).toLowerCase() + st.title.slice(1))}</h2>
-          <p class="intro-t">${esc(isL ? `${st.intro} Then answer the questions. You can listen ${T.maxPlays} times.` : 'Then answer the questions.')}</p>${src}</div>
-        <div class="qs">${st.items.map((it, n) => {
+          <p class="intro-t">${esc(isL ? `${st.intro || 'Listen.'} Then answer the questions. You can listen ${T.maxPlays} times.` : 'Then answer the questions.')}</p>${src}</div>
+        <div class="qs">${items.map((it, n) => {
           const order = shuffle(it.opts.length);
           return `<div class="qc" data-id="${it.id}"><div class="qh"><span class="n">${n + 1}</span><span>${esc(it.q)}</span></div>
             <div class="opts" role="radiogroup">${order.map((i, k) => `<button class="opt" role="radio" aria-checked="false" data-i="${i}"><span class="k">${'ABCD'[k]}</span><span>${esc(it.opts[i])}</span></button>`).join('')}</div>
@@ -274,8 +260,8 @@
       </div></section>`;
     const upd = () => {
       const n = Object.keys(ans).length;
-      $('btnNext').disabled = n < st.items.length;
-      $('dockHint').textContent = n < st.items.length ? `${n} de ${st.items.length} respondidas` : 'Tudo respondido!';
+      $('btnNext').disabled = n < items.length;
+      $('dockHint').textContent = n < items.length ? `${n} de ${items.length} respondidas` : 'Tudo respondido!';
     };
     document.querySelectorAll('.qc').forEach((qc) => {
       const id = qc.dataset.id;
@@ -294,12 +280,12 @@
     keys = (e) => { if (e.key === 'Enter' && !$('btnNext').disabled) submit(); };
     const submit = () => {
       stopAudio();
-      S.used.push(st.id);
-      st.items.forEach((it) => answer(it, ans[it.id], t0, plays));
-      addXP(CFG.xp * st.items.length);
-      afterUnit();
+      E.markSet(S.es, st);
+      items.forEach((it) => E.answer(S.es, it, ans[it.id], isL ? { plays } : null));
+      addXP(XP.item * items.length);
+      afterUnit(t0);
     };
-    dock(true, `0 de ${st.items.length} respondidas`, submit, null);
+    dock(true, `0 de ${items.length} respondidas`, submit, null);
     upd();
     window.scrollTo(0, 0);
   }
@@ -351,56 +337,66 @@
 
   /* ===================== Resultado ===================== */
   function summary() {
-    const e = eap(S.resp), t = e.theta, bi = bandOf(t), B = T.bands[bi];
-    const probs = T.bands.map((b) => +e.w.reduce((a, x, i) => a + (GRID[i] >= b.lo && GRID[i] < b.hi ? x : 0), 0).toFixed(3));
-    let pos = '';
-    if (B.lo > -99 && B.hi < 99) { const f = (t - B.lo) / (B.hi - B.lo); pos = f < 0.34 ? 'início do livro' : f < 0.67 ? 'meio do livro' : 'final do livro'; }
-    else if (B.lo <= -99) pos = 'início do livro';
+    const c = E.classify(S.es);
+    const B = T.bands[c.index];
+    const resp = S.es.resp;
     const skills = {};
-    ['L', 'G', 'V', 'R'].forEach((k) => { const rs = S.resp.filter((r) => r.s === k); skills[k] = { n: rs.length, ok: rs.filter((r) => r.ok).length }; });
+    ['L', 'G', 'V', 'R'].forEach((k) => { const rs = resp.filter((r) => r.s === k); skills[k] = { n: rs.length, ok: rs.filter((r) => r.ok).length }; });
+    const levelStats = {};
+    T.levels.forEach((l) => { if (c.levelStats[l].n) levelStats[l] = c.levelStats[l]; });
     return {
       test: T.id, version: T.version,
       studentName: S.student.name, parentName: S.student.parent || '', phone: S.student.phone, consentimentoLGPD: true,
-      selfLevel: S.student.self,
-      theta: +t.toFixed(3), se: +e.se.toFixed(3), bandIndex: bi, band: B.book, cefr: B.cefr, position: pos, probs, skills,
-      nItems: S.resp.length, nCorrect: S.resp.filter((r) => r.ok).length, durationMs: Math.round(S.resp.reduce((a, r) => a + Math.min(r.ms, 15 * 60000), 0)),
-      responses: S.resp.map((r) => ({ id: r.id, s: r.s, b: r.b, ok: r.ok, ans: r.ans, plays: r.plays, ms: r.ms, q: String(byId[r.id]?.q || '').replace(/\n/g, ' ').slice(0, 90) })),
+      selfLevel: S.student.self, startLevel: S.es.startLevel,
+      bandIndex: c.index, band: B.book, cefr: B.cefr,
+      stage: c.stage + 1, stageAcc: c.stageAcc.map((x) => (x == null ? 0 : x)), ceiling: c.ceiling,
+      confidence: c.confidence.value, confNear: c.confidence.near, confFactors: c.confidence.factors,
+      levelStats, theta: c.theta, probs: c.probs, rule60: c.rule60, skills,
+      nItems: resp.length, nCorrect: resp.filter((r) => r.ok).length,
+      durationMs: Math.round(S.activeMs), elapsedMs: Math.max(0, (S.ended || Date.now()) - S.started),
+      responses: resp.map((r) => ({ id: r.id, s: r.s, lv: r.lv, st: r.stage + 1, ok: r.ok, ans: r.ans ?? -1, plays: r.plays || 0, q: String(E.byId[r.id]?.q || '').replace(/\n/g, ' ').slice(0, 90) })),
     };
   }
 
   function showResult() {
     dock(false); stopAudio();
     const R = summary(), B = T.bands[R.bandIndex];
-    const pct = (k) => R.skills[k].n ? Math.round(R.skills[k].ok / R.skills[k].n * 100) : null;
     const mins = Math.max(1, Math.round(R.durationMs / 60000));
     const first = S.student.name.split(' ')[0];
-    $('prog').innerHTML = SECTIONS.map((sc) => `<div class="ps done"><div class="pt"><i style="width:100%"></i></div><span class="pn">${sc.name}</span></div>`).join('');
+    drawProgress(true);
+    const n = T.bands.length - 1;
     $('stage').innerHTML = `<section class="screen res">
       <div class="trophy">${IC.trophy}</div>
       <h1>Well done, ${esc(first)}!</h1>
       <p class="sub">Você terminou o teste de nivelamento.</p>
       <div class="level-card">
         <div class="lbl">Your English level · CEFR</div>
-        <div class="level-name" style="color:${B.ink}">${esc(B.cefr)} · ${esc(B.name)}</div>
-        <p class="level-desc">${R.bandIndex === T.bands.length - 1 ? 'Você foi além do que este teste mede. Vamos marcar uma conversa para confirmar o seu nível.' : 'Nível estimado pelo teste. A SpeakUp confirma a turma ideal com você.'}</p>
+        <div class="level-name" style="color:${B.ink}">${esc(B.cefr)}${R.ceiling ? ' ou acima' : ''} · ${esc(B.name)}</div>
+        <p class="level-course">Curso indicado: <b>${esc(B.book)}</b></p>
+        <p class="level-desc">${R.ceiling
+          ? 'Você acertou quase tudo, até as questões mais difíceis do teste. O seu nível pode ser ainda mais alto: vamos marcar uma conversa em inglês para confirmar.'
+          : 'Nível estimado pelas suas respostas. A SpeakUp confirma a turma ideal com você.'}</p>
         <div class="trail"><span class="fillbar" id="fillbar"></span>
           ${T.bands.map((b, i) => `<div class="medal ${i <= R.bandIndex ? 'got' : ''} ${i === R.bandIndex ? 'me' : ''}" style="color:${b.ink}">
             ${i === R.bandIndex ? '<span class="you">You</span>' : ''}<span class="m" style="${i <= R.bandIndex ? `background:${b.fill};color:${b.on}` : ''}">${esc(b.cefr)}</span><span class="t">${esc(b.name)}</span></div>`).join('')}
         </div>
       </div>
       <div class="stats">
-        <div class="stat"><div class="v">⚡ ${S.xp}</div><div class="l">XP</div></div>
-        <div class="stat"><div class="v">${R.nItems}</div><div class="l">questões</div></div>
+        <div class="stat"><div class="v">${R.stage} de ${NSTAGES}</div><div class="l">etapas</div></div>
+        <div class="stat"><div class="v">${R.nCorrect}/${R.nItems}</div><div class="l">acertos</div></div>
         <div class="stat"><div class="v">${mins} min</div><div class="l">tempo</div></div>
       </div>
       <div class="skills"><div class="lbl" style="margin-bottom:4px">Seu desempenho por habilidade</div>
-        ${SECTIONS.map((sc) => `<div class="skill"><span class="nm">${esc(sc.name)}</span><span class="tr"><i data-w="${pct(sc.key) ?? 0}"></i></span><span class="pc">${pct(sc.key) ?? '—'}%</span></div>`).join('')}
+        ${T.sections.filter((sc) => R.skills[sc.key].n).map((sc) => {
+          const x = R.skills[sc.key], p = Math.round(x.ok / x.n * 100);
+          return `<div class="skill"><span class="nm">${esc(sc.name)}</span><span class="tr"><i data-w="${p}"></i></span><span class="pc">${x.ok} de ${x.n}</span></div>`;
+        }).join('')}
+        <p class="skills-note">As etapas mais altas têm questões mais difíceis, então errar algumas é normal.</p>
       </div>
       <div class="sent" id="sent"></div>
     </section>`;
     window.scrollTo(0, 0);
     requestAnimationFrame(() => setTimeout(() => {
-      const n = T.bands.length - 1;
       $('fillbar').style.width = `calc(${(R.bandIndex / n) * 100}% - ${(R.bandIndex / n) * 44}px)`;
       document.querySelectorAll('.skill .tr i').forEach((i) => { i.style.width = `${i.dataset.w}%`; });
     }, 60));
@@ -438,5 +434,6 @@
     if (ev.data.ok) { S.sent = true; save(); send(); } else fail();
   });
 
+  window.PT_APP = { phoneError };                       // usado nos testes
   initLanding();
 })();

@@ -24,8 +24,12 @@ const BANDS_ADULTS = [
   { book: 'General English Book 2', cefr: 'A2', turmas: { grupo: 'adulto', niveis: ['A2'] }, bg: 'var(--su-blue-700)', fg: 'var(--gr-white)', nivelLead: 'Básico' },
   { book: 'General English Book 3', cefr: 'A2+', turmas: { grupo: 'adulto', niveis: ['A2+'] }, bg: 'var(--su-blue-100)', fg: 'var(--su-blue-700)', nivelLead: 'Básico' },
   { book: 'General English Book 4', cefr: 'B1', turmas: { grupo: 'adulto', niveis: ['B1'] }, bg: 'var(--su-yellow)', fg: 'var(--ink)', nivelLead: 'Intermediário' },
-  { book: 'Acima do Book 4', cefr: 'B1+', turmas: { grupo: 'adulto', niveis: ['B1+', 'B2'] }, bg: 'var(--su-orange)', fg: 'var(--gr-white)', nivelLead: 'Avançado',
-    nota: 'O teste vai só até o B1. Marcar uma conversa (speaking) para decidir entre o Book 5 (B2) e acima.' },
+  // v1 (até 10/12/2026) parava aqui: o índice 4 era "Acima do Book 4" (notaV1).
+  { book: 'Final do Book 4 ou Book 5', cefr: 'B1+', turmas: { grupo: 'adulto', niveis: ['B1+', 'B1', 'B2'] }, bg: 'var(--su-yellow-100)', fg: 'var(--ink)', nivelLead: 'Intermediário',
+    notaV1: 'O teste vai só até o B1. Marcar uma conversa (speaking) para decidir entre o Book 5 (B2) e acima.' },
+  { book: 'General English Book 5', cefr: 'B2', turmas: { grupo: 'adulto', niveis: ['B2', 'B2+'] }, bg: 'var(--su-orange)', fg: 'var(--gr-white)', nivelLead: 'Avançado' },
+  { book: 'C1 Advanced', cefr: 'C1', turmas: { grupo: 'adulto', niveis: ['C1', 'C2'] }, bg: 'var(--su-pink)', fg: 'var(--gr-white)', nivelLead: 'Avançado',
+    notaTeto: 'Acertou mais de 90% da última etapa: o nível pode ser C1 ou acima. Confirmar em conversa (speaking) antes de indicar a turma.' },
 ];
 
 export const PLACEMENT_TESTS = {
@@ -38,8 +42,8 @@ export const PLACEMENT_TESTS = {
   adults: {
     id: 'adults', nome: 'Adults', src: '/placement/app.html?t=adults', interest: 'Adults', bands: BANDS_ADULTS,
     titulo: 'SpeakUp · Placement Test', comResponsavel: false,
-    resumo: 'Teste adaptativo de ~34 questões (Grammar, Vocabulary, Listening, Reading), do Book 1 (A1) ao Book 4 (B1). O aluno informa nome e WhatsApp.',
-    msg: 'Olá! Este é o teste de nivelamento de inglês da SpeakUp. Leva uns 20 minutos e tem áudio (use fone de ouvido). No fim você já vê o seu nível:',
+    resumo: 'Teste por etapas (12 a 30 questões: Grammar, Vocabulary, Listening, Reading), do A1 ao C1. Quem acerta 60% abre a etapa seguinte. O aluno informa nome e WhatsApp.',
+    msg: 'Olá! Este é o teste de nivelamento de inglês da SpeakUp. Leva de 10 a 30 minutos, conforme o seu nível, e tem áudio (use fone de ouvido). No fim você já vê o seu nível:',
   },
 };
 
@@ -48,6 +52,16 @@ export const placementPath = (id) => `/placement/${id}`;
 export const testeDo = (r) => PLACEMENT_TESTS[r?.test] || PLACEMENT_TESTS.kids;
 /** Nome do aluno: Adults/Teens gravam studentName; o Kids grava childName. */
 export const nomeAluno = (r) => r?.studentName || r?.childName || '';
+
+/** Teste por etapas (Adults v2+): tem etapa, confiança calculada e acertos por nível. */
+export const porEtapas = (r) => (r?.version || 1) >= 2 && Number.isInteger(r?.stage);
+
+/** Confiança em %: v2 = probabilidade calculada pelo teste; v1 e Kids = probabilidade da faixa. */
+export const confiancaDe = (r) => (porEtapas(r) && typeof r.confidence === 'number'
+  ? r.confidence
+  : Math.round((r?.probs?.[r?.bandIndex] || 0) * 100));
+/** Resultado firme o bastante para indicar a turma sem conversa. */
+export const resultadoFirme = (r) => (porEtapas(r) ? !r.ceiling && confiancaDe(r) >= 60 : confiancaDe(r) >= 70);
 
 export const PLACEMENT_SKILLS = { L: 'Listening', G: 'Grammar', V: 'Vocabulary', R: 'Reading' };
 

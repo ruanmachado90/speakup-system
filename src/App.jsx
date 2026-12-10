@@ -583,7 +583,7 @@ function AppContent() {
                 </div>
 
                 <div className="w-56 flex-shrink-0 text-center">
-                  <img src="https://www.speakupcataguases.com/wp-content/uploads/2025/11/logo-speakup-preto.png" alt="Logo" className="w-full mb-4" />
+                  <img src="https://www.speakupcataguases.com/wp-content/uploads/2026/02/logo-speakup-azul.png" alt="Logo" className="w-full mb-4" />
                   <div className="bg-white p-4 rounded-xl border">
                     <p className="text-xs text-slate-400">Mensalidade</p>
                     <p className="font-bold">R$ {Number(modal.data?.fee||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}</p>

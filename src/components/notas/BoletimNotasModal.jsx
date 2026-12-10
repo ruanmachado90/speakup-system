@@ -208,7 +208,7 @@ body{display:flex;align-items:flex-start;justify-content:center;padding:16px;min
   <!-- Header -->
   <div class="hdr">
     <div class="hdr-left">
-      <img class="brand-logo" src="https://www.speakupcataguases.com/wp-content/uploads/2026/02/logo-speakup-brancal-1.png" alt="SpeakUp"/>
+      <img class="brand-logo" src="https://www.speakupcataguases.com/wp-content/uploads/2025/11/logo-speakup-brancal-1.png" alt="SpeakUp"/>
       <div class="hdr-sep"></div>
       <div>
         <div class="hdr-title">Boletim Semestral</div>

@@ -25,6 +25,7 @@ export default function PlacementAviso() {
 
   if (!novos.length) return null;
   const [ultimo] = novos;
+  const teto = novos.filter((r) => r.ceiling).length;
   return (
     <button type="button" onClick={() => setPage('placement')}
       className="w-full text-left rounded-su-md border border-subtle bg-surface-card shadow-card p-4 flex items-center gap-4 hover:bg-gr-50 transition-colors">
@@ -36,6 +37,11 @@ export default function PlacementAviso() {
         <span className="block text-su-sm text-content-muted truncate">
           {nomeAluno(ultimo)} · {testeDo(ultimo).nome} · {(testeDo(ultimo).bands[ultimo.bandIndex] || {}).book || ultimo.band} ({ultimo.cefr}){novos.length > 1 ? ` e mais ${novos.length - 1}` : ''}
         </span>
+        {teto > 0 && (
+          <span className="mt-1 inline-block rounded-pill px-2 py-0.5 text-su-xs font-semibold bg-warning-bg text-warning-fg">
+            {teto === 1 ? '1 aluno bateu no teto do teste: marcar conversa' : `${teto} alunos bateram no teto do teste: marcar conversa`}
+          </span>
+        )}
       </span>
       <span className="shrink-0 text-su-sm font-semibold text-accent flex items-center gap-1">Ver resultados <ChevronRight size={16} /></span>
     </button>

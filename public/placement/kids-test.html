@@ -86,6 +86,13 @@ h1,h2,h3,.btn,.lbl{font-family:Manrope,system-ui,sans-serif}
 .foot{display:flex;justify-content:space-between;align-items:center;margin-top:22px;gap:12px}
 /* end */
 .confetti{font-family:var(--emoji);font-size:42px;letter-spacing:8px}
+.end-level{margin:18px auto 10px;max-width:420px;border-radius:20px;padding:18px 16px;background:#fff;border:3px solid var(--lv,#0e48fe);text-align:center}
+.end-level .lbl{font:800 12px/1.2 Manrope,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#6b7280}
+.end-level .lv{display:inline-block;margin:8px 0 4px;padding:8px 18px;border-radius:99px;font:800 24px/1.1 Manrope,system-ui,sans-serif;background:var(--lv,#0e48fe);color:var(--on,#fff)}
+.end-level .cefr{font:700 15px/1.3 Manrope,system-ui,sans-serif;color:#1f2937}
+.end-level .st{font-family:var(--emoji);font-size:26px;letter-spacing:3px;margin:8px 0 2px}
+.end-level .sc{font-size:15px;color:#374151}
+.end-level .pa{font-size:13px;color:#6b7280;margin-top:8px}
 /* report */
 .rep h2{font:800 22px Manrope;color:var(--ink);margin:0 0 4px;letter-spacing:-.02em}
 .result{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin:18px 0}
@@ -260,6 +267,7 @@ body:not(.on-lp) #scrSetup{display:none}
       <div class="confetti">🎉⭐🎈⭐🎉</div>
       <h1>Great job!</h1>
       <p>You finished the game. Thank you! <br><span class="note">Você terminou! Muito obrigado!</span></p>
+      <div id="endLevel" class="end-level"></div>
       <p class="note" id="sendMsg"></p>
       <button class="btn ghost" id="btnTeacher">Área do professor 🔒</button>
       <button class="btn hidden" id="btnRetry">Tentar enviar de novo</button>
@@ -426,6 +434,17 @@ function eap(resp,mu,sd){
   const v=w.reduce((a,x,i)=>a+x*(GRID[i]-m)**2,0); return {theta:m,se:Math.sqrt(v),w};
 }
 const bandOf=t=>BANDS.findIndex(b=>t>=b.lo&&t<b.hi);
+/* WhatsApp brasileiro: DDD válido; celular com 11 dígitos começa com 9. */
+const DDD=new Set('11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99'.split(' '));
+function phoneError(raw){
+  let d=String(raw).replace(/\D/g,'');
+  if((d.length===12||d.length===13)&&d.startsWith('55')) d=d.slice(2);
+  if(d.length!==10&&d.length!==11) return 'Digite o WhatsApp com DDD, por exemplo (32) 99999-9999.';
+  if(!DDD.has(d.slice(0,2))) return 'Esse DDD não existe. Confira o número.';
+  if(d.length===11&&d[2]!=='9') return 'Celular com 11 dígitos começa com 9 depois do DDD.';
+  if(d.length===10&&!/[2-5]/.test(d[2])) return 'Faltou o 9 do celular? Confira o número.';
+  return '';
+}
 
 /* ---------- Estado ---------- */
 const S={student:{},resp:[],used:new Set(),mu:0,theta:0,se:CFG.priorSD,cur:null,sel:null,plays:0,t0:0,practice:false};
@@ -436,7 +455,7 @@ function show(id){document.body.classList.toggle('on-lp',id==='scrSetup');['scrS
 $('btnStart').onclick=()=>{
   const name=$('fName').value.trim(), parent=$('fParent').value.trim(), phone=$('fPhone').value.trim();
   const digits=phone.replace(/\D/g,'');
-  const err=!name||!parent?'Preencha o nome da criança e do responsável.':(digits.length<10||digits.length>13)?'Digite um WhatsApp válido, com DDD.':!$('fConsent').checked?'Marque a autorização de contato para continuar.':'';
+  const err=!name||!parent?'Preencha o nome da criança e do responsável.':phoneError(digits)||(!$('fConsent').checked?'Marque a autorização de contato para continuar.':'');
   $('fErr').textContent=err; if(err) return;
   S.student={name,parent,phone,consent:true,date:new Date().toISOString().slice(0,10)};
   S.mu=CFG.startTheta;
@@ -585,8 +604,22 @@ window.addEventListener('message',ev=>{
   if(ev.data.ok){S.sent=true;clearTimeout(S.sendTimer);$('sendMsg').innerHTML='<b>Resultado enviado!</b> A SpeakUp vai entrar em contato pelo WhatsApp para conversar sobre a turma ideal.';}
   else{$('sendMsg').textContent='Não conseguimos enviar o resultado. Tente de novo.';$('btnRetry').classList.remove('hidden');}
 });
+/* Tela final: o mesmo nível que vai para o painel (summary), com estrelas e acertos. */
+function endLevel(){
+  const R=summary(), B=BANDS[R.bandIndex];
+  const stars=Math.max(1,Math.min(5,Math.round(R.nCorrect/R.nItems*5)));
+  const el=$('endLevel');
+  el.style.setProperty('--lv',B.ink||B.color);
+  el.innerHTML=`<div class="lbl">Seu nível · Your level</div>
+    <div class="lv" style="background:${B.color};color:${B.ink?B.ink:'#fff'}">${B.book}</div>
+    <div class="cefr">${B.cefr} · ${B.yle}</div>
+    <div class="st" aria-label="${stars} de 5 estrelas">${'⭐'.repeat(stars)}${'☆'.repeat(5-stars)}</div>
+    <div class="sc">Você acertou <b>${R.nCorrect} de ${R.nItems}</b> questões!</div>
+    <div class="pa">Para o responsável: a SpeakUp confirma a turma ideal com você pelo WhatsApp.</div>`;
+}
 function finish(){
   $('topTag').textContent='Kids · Placement Test';
+  endLevel();
   saveSession(); show('scrEnd');
   if(EMBED){ $('btnTeacher').classList.add('hidden'); sendResult(); }
 }

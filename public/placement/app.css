@@ -130,8 +130,8 @@ body:not(.on-lp) #scrSetup{display:none}
 .btn3d:disabled{background:var(--sunken);color:var(--faint);box-shadow:0 4px 0 var(--line);cursor:not-allowed}
 .btn3d.green{background:var(--green);box-shadow:0 4px 0 var(--green-deep)}
 .btn3d.big{font-size:18px;padding:16px 36px}
-.btn-ghost{border:2px solid var(--line);border-bottom-width:4px;background:#fff;border-radius:14px;padding:11px 18px;font:800 14px Manrope;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);cursor:pointer}
-.btn-ghost:hover{color:var(--ink);border-color:var(--line2)}
+.btn-ghost{border:2px solid #b4c6ff;border-bottom-width:4px;background:#fff;border-radius:14px;padding:11px 18px;font:800 14px Manrope;letter-spacing:.04em;text-transform:uppercase;color:var(--blue);cursor:pointer}
+.btn-ghost:hover{background:var(--blue-50);border-color:var(--blue)}
 
 /* intro de seção: trilha */
 .intro{text-align:center;padding-top:6px}
@@ -149,6 +149,17 @@ body:not(.on-lp) #scrSetup{display:none}
 .node.cur .nm{color:var(--ink)}
 .link{flex:1;height:6px;border-radius:9px;background:var(--sunken);margin-bottom:26px;min-width:18px}
 .link.done{background:var(--green)}
+/* etapas */
+.node .lv{font:700 11px Manrope;color:var(--faint);margin-top:-4px;white-space:nowrap}
+.node.locked .dot{background:var(--sunken);color:var(--faint)}
+.node.cur .lv{color:var(--blue)}
+.meta .mi{width:14px;height:14px;vertical-align:-2px;margin-right:3px}
+.prog .pn svg{width:10px;height:10px;vertical-align:-1px;margin-right:3px}
+.prog .ps.locked .pt{opacity:.6}
+.lp-hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+.level-course{font:700 15px Manrope;color:var(--ink);margin:0 0 6px}
+.skills-note{font-size:13px;color:var(--muted);margin:10px 0 0}
+.skills .skill .pc{width:64px;white-space:nowrap}
 @keyframes pulse{50%{box-shadow:inset 0 -5px 0 var(--navy),0 0 0 11px rgba(14,72,254,.12)}}
 .meta{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 .meta span{font:700 13px Manrope;color:var(--body);background:#fff;border:1px solid var(--line);border-radius:99px;padding:6px 12px}
@@ -192,7 +203,7 @@ body:not(.on-lp) #scrSetup{display:none}
 .qc .opt{font:600 15px/1.3 "Source Sans 3";padding:10px 12px;border-bottom-width:3px;border-radius:12px}
 .qc .opt .k{width:24px;height:24px;font-size:12px;border-radius:7px}
 .qc .idk-row{text-align:right;margin-top:8px}
-.qc .idk-btn{background:none;border:0;color:var(--faint);font:700 12px Manrope;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.qc .idk-btn{background:none;border:0;color:var(--blue);font:700 12px Manrope;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .qc .idk-btn.on{color:var(--magenta)}
 .locked-note{font-size:14px;color:var(--muted);background:#fff8e8;border:1px solid #ffe2a6;border-radius:12px;padding:10px 12px;margin-bottom:4px}
 
@@ -263,6 +274,6 @@ body:not(.on-lp) #scrSetup{display:none}
   .node{width:64px}.node .dot{width:50px;height:50px}.node .dot svg{width:22px;height:22px}.node .nm{font-size:9px}
   .player{padding:14px}.play{width:58px;height:58px}
   .stats .v{font-size:18px}
-  .medal{width:52px}.medal:not(.me) .t{visibility:hidden}.medal .m{width:36px;height:36px;font-size:11px}.medal.me .m{width:50px;height:50px;font-size:14px}
+  .medal{width:40px}.medal .t{display:none}.medal .m{width:32px;height:32px;font-size:10px}.medal.me .m{width:44px;height:44px;font-size:13px}.trail{margin:26px 0 8px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

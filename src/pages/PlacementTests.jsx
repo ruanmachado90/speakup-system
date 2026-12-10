@@ -12,7 +12,9 @@ import ConfirmDialog from '../components/ui/ConfirmDialog';
 import TurmasSugeridas from '../components/placement/TurmasSugeridas';
 import {
   PLACEMENT_COLLECTION, PLACEMENT_TESTS, PLACEMENT_SKILLS, placementPath, testeDo, nomeAluno, whatsappDigits,
+  porEtapas, confiancaDe, resultadoFirme,
 } from '../constants/placement';
+import DesempenhoEtapas from '../components/placement/DesempenhoEtapas';
 
 const col = (name) => collection(db, 'artifacts', APP_ID, 'public', 'data', name);
 const ref = (id) => doc(db, 'artifacts', APP_ID, 'public', 'data', PLACEMENT_COLLECTION, id);
@@ -23,7 +25,8 @@ const quando = (ts) => {
   return `${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 };
 const banda = (r) => testeDo(r).bands[r?.bandIndex] || testeDo(r).bands[0];
-const confianca = (r) => Math.round((r?.probs?.[r.bandIndex] || 0) * 100);
+const confianca = confiancaDe;
+const notaDe = (r, b) => (porEtapas(r) ? (r.ceiling ? b.notaTeto : b.nota) : (b.notaV1 || b.nota));
 
 function BandPill({ r }) {
   const b = banda(r);
@@ -118,7 +121,7 @@ export default function PlacementTests() {
         interest: t.interest,
         level: b.nivelLead,
         status: 'novo',
-        notes: `Placement test ${t.nome} (${data}): ${b.book} · ${r.cefr}${r.position ? ` · ${r.position}` : ''}.${r.parentName ? ` Responsável: ${r.parentName}.` : ''}${r.selfLevel ? ` Disse que o inglês está: ${r.selfLevel}.` : ''}${r.turmaNome ? ` Turma indicada: ${r.turmaNome}.` : ''}`,
+        notes: `Placement test ${t.nome} (${data}): ${b.book} · ${r.cefr}${r.ceiling ? " ou acima (confirmar em conversa)" : ""}${r.position ? ` · ${r.position}` : ''}.${r.parentName ? ` Responsável: ${r.parentName}.` : ''}${r.selfLevel ? ` Disse que o inglês está: ${r.selfLevel}.` : ''}${r.turmaNome ? ` Turma indicada: ${r.turmaNome}.` : ''}`,
         source: r.source || `placement-${t.id}`,
         placementId: r.id,
         createdAt: Date.now(),
@@ -216,6 +219,7 @@ export default function PlacementTests() {
                     className="text-su-xs text-accent font-semibold hover:underline">{r.phone}</a>
                 </td>
                 <td className="px-4 py-3"><BandPill r={r} /> <span className="text-su-xs text-content-muted ml-1">{r.cefr}</span>
+                  {r.ceiling && <span className="ml-1 rounded-pill px-2 py-0.5 text-su-xs font-semibold bg-warning-bg text-warning-fg">Teto: conversar</span>}
                   {r.turmaNome && <div className="text-su-xs text-content-muted mt-1">→ {r.turmaNome}</div>}</td>
                 <td className="px-4 py-3 text-content-body">{confianca(r)}%</td>
                 <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
@@ -248,7 +252,9 @@ function Relatorio({ r, onClose, onLead, salvandoLead, onNotas, onIndicar, onExc
   const bands = testeDo(r).bands;
   const [notas, setNotas] = useState(r.notas || '');
   const minutos = Math.round((r.durationMs || 0) / 6000) / 10;
-  const firme = confianca(r) >= 70;
+  const firme = resultadoFirme(r);
+  const v2 = porEtapas(r);
+  const nota = notaDe(r, b);
   const alternativa = (r.probs || []).map((p, i) => ({ p, i })).filter((x) => x.i !== r.bandIndex).sort((x, y) => y.p - x.p)[0];
 
   return (
@@ -269,10 +275,11 @@ function Relatorio({ r, onClose, onLead, salvandoLead, onNotas, onIndicar, onExc
           <div className="rounded-su-md p-5" style={{ background: b.bg, color: b.fg }}>
             <p className="text-su-xs font-semibold uppercase tracking-caps opacity-80">Turma recomendada</p>
             <p className="font-display font-extrabold text-2xl mt-1">{b.book}</p>
-            <p className="text-su-sm opacity-90">{r.cefr}</p>
-            {r.position && <p className="mt-3 inline-block rounded-pill px-3 py-1 text-su-xs font-semibold bg-gr-white" style={{ color: 'var(--ink)' }}>Entrar no {r.position}</p>}
-            {b.nota && <p className="mt-2 text-su-sm opacity-90">{b.nota}</p>}
+            <p className="text-su-sm opacity-90">{r.cefr}{r.ceiling ? ' ou acima' : ''}</p>
+            {!v2 && r.position && <p className="mt-3 inline-block rounded-pill px-3 py-1 text-su-xs font-semibold bg-gr-white" style={{ color: 'var(--ink)' }}>Entrar no {r.position}</p>}
+            {nota && <p className="mt-2 text-su-sm opacity-90">{nota}</p>}
           </div>
+          {v2 ? <DesempenhoEtapas r={r} /> : (
           <div className="rounded-su-md border border-subtle p-4">
             <p className="text-su-xs font-semibold uppercase tracking-caps text-content-muted mb-2">Probabilidade por turma</p>
             {bands.map((x, i) => (
@@ -288,6 +295,7 @@ function Relatorio({ r, onClose, onLead, salvandoLead, onNotas, onIndicar, onExc
               {firme ? 'Resultado firme.' : `Na fronteira: considere também ${bands[alternativa?.i]?.book} (${Math.round((alternativa?.p || 0) * 100)}%). Converse com ${r.test === 'kids' || !r.test ? 'a criança' : 'o aluno'} antes de decidir.`}
             </p>
           </div>
+          )}
         </div>
 
         <TurmasSugeridas r={r} bands={bands} alternativa={alternativa} firme={firme} onIndicar={onIndicar} />
@@ -301,7 +309,9 @@ function Relatorio({ r, onClose, onLead, salvandoLead, onNotas, onIndicar, onExc
           ))}
         </div>
         <p className="text-su-xs text-content-muted">
-          θ = {Number(r.theta).toFixed(2)} · erro-padrão {Number(r.se).toFixed(2)} · {r.nCorrect}/{r.nItems} acertos · {minutos} min
+          {v2
+            ? `${r.nCorrect}/${r.nItems} acertos · ${minutos} min respondendo${r.rule60 ? ` · mais alto com 60%: ${r.rule60}` : ''}`
+            : `θ = ${Number(r.theta).toFixed(2)} · erro-padrão ${Number(r.se).toFixed(2)} · ${r.nCorrect}/${r.nItems} acertos · ${minutos} min`}
         </p>
 
         <div>
@@ -319,7 +329,7 @@ function Relatorio({ r, onClose, onLead, salvandoLead, onNotas, onIndicar, onExc
                 <tr key={`${x.id}-${i}`} className="border-t border-subtle">
                   <td className="px-3 py-1.5 text-content-muted">{i + 1}</td>
                   <td className="px-3 py-1.5 text-content-body">{x.id} · {x.q}</td>
-                  <td className="px-3 py-1.5 text-content-muted">{PLACEMENT_SKILLS[x.s]}</td>
+                  <td className="px-3 py-1.5 text-content-muted">{PLACEMENT_SKILLS[x.s]}{x.lv ? ` · ${x.lv}` : ''}</td>
                   <td className={`px-3 py-1.5 font-semibold ${x.ok ? 'text-success-fg' : 'text-danger-fg'}`}>{x.ok ? '✓' : '✗'}</td>
                 </tr>
               ))}

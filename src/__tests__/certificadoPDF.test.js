@@ -4,13 +4,14 @@
  */
 const FONTES_REAIS = [
   'Montserrat-Regular.ttf', 'Montserrat-ExtraBold.ttf', 'Cinzel-SemiBold.ttf',
-  'PlayfairDisplay-MediumItalic.ttf', 'CormorantGaramond-MediumItalic.ttf',
+  'PlayfairDisplay-MediumItalic.ttf', 'CormorantGaramond-MediumItalic.ttf', 'HerrVonMuellerhoff-Regular.ttf',
 ];
 jest.mock('../assets/fonts/Montserrat-Regular.ttf', () => 'Montserrat-Regular.ttf', { virtual: true });
 jest.mock('../assets/fonts/Montserrat-ExtraBold.ttf', () => 'Montserrat-ExtraBold.ttf', { virtual: true });
 jest.mock('../assets/fonts/Cinzel-SemiBold.ttf', () => 'Cinzel-SemiBold.ttf', { virtual: true });
 jest.mock('../assets/fonts/PlayfairDisplay-MediumItalic.ttf', () => 'PlayfairDisplay-MediumItalic.ttf', { virtual: true });
 jest.mock('../assets/fonts/CormorantGaramond-MediumItalic.ttf', () => 'CormorantGaramond-MediumItalic.ttf', { virtual: true });
+jest.mock('../assets/fonts/HerrVonMuellerhoff-Regular.ttf', () => 'HerrVonMuellerhoff-Regular.ttf', { virtual: true });
 jest.mock('../assets/logo-speakup-azul.png', () => 'logo-speakup-azul.png', { virtual: true });
 
 const fs = require('fs');
@@ -54,6 +55,7 @@ describe('certificado em PDF', () => {
     expect(arquivo).toBe('certificado-Maria-Eduarda-Fernandes-de-Souza-SU-2026-K7QX4M.pdf');
     expect(pdf.getFontList()).toEqual(expect.objectContaining({
       Cinzel: expect.anything(), PlayfairDisplay: expect.anything(), CormorantGaramond: expect.anything(),
+      HerrVonMuellerhoff: expect.anything(),
     }));
     if (process.env.CERT_PDF_OUT) fs.writeFileSync(process.env.CERT_PDF_OUT, Buffer.from(pdf.output('arraybuffer')));
   });

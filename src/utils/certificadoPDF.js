@@ -5,6 +5,7 @@ import montserratExtraBoldUrl from '../assets/fonts/Montserrat-ExtraBold.ttf';
 import cinzelUrl from '../assets/fonts/Cinzel-SemiBold.ttf';
 import playfairItalicUrl from '../assets/fonts/PlayfairDisplay-MediumItalic.ttf';
 import cormorantItalicUrl from '../assets/fonts/CormorantGaramond-MediumItalic.ttf';
+import assinaturaUrl from '../assets/fonts/HerrVonMuellerhoff-Regular.ttf';
 import { urlVerificacao, CERTIFICADO_SITE_VERIFICACAO, ASSINATURA_CERTIFICADO } from './certificado';
 import { nomeArquivo } from './timbre';
 
@@ -29,6 +30,7 @@ const COR = {
   ouro: '#B38A2E',
   ouroClaro: '#D4B062',
   ouroEscuro: '#8C6A1F',
+  caneta: '#1B2A5C', // tinta de caneta azul-escura da assinatura
 };
 
 const L = 297;
@@ -51,6 +53,7 @@ const FONTES = {
   cinzel: [['Cinzel-SemiBold.ttf', cinzelUrl, 'normal']],
   playfair: [['PlayfairDisplay-MediumItalic.ttf', playfairItalicUrl, 'italic']],
   cormorant: [['CormorantGaramond-MediumItalic.ttf', cormorantItalicUrl, 'italic']],
+  assinatura: [['HerrVonMuellerhoff-Regular.ttf', assinaturaUrl, 'normal']],
 };
 
 const paraBase64 = (buf) => {
@@ -91,8 +94,8 @@ class Pena {
     this.pdf = pdf;
     // Sem as fontes (falha de rede), cai nas equivalentes embutidas do PDF.
     this.fam = temFontes
-      ? { sans: 'Montserrat', titulo: 'Cinzel', nome: 'PlayfairDisplay', corpo: 'CormorantGaramond' }
-      : { sans: 'helvetica', titulo: 'times', nome: 'times', corpo: 'times' };
+      ? { sans: 'Montserrat', titulo: 'Cinzel', nome: 'PlayfairDisplay', corpo: 'CormorantGaramond', assinatura: 'HerrVonMuellerhoff' }
+      : { sans: 'helvetica', titulo: 'times', nome: 'times', corpo: 'times', assinatura: 'times' };
     this.estiloItalico = temFontes ? 'italic' : 'italic';
     this.temFontes = temFontes;
   }
@@ -102,6 +105,7 @@ class Pena {
     let estilo = 'normal';
     if (tipo === 'sans') estilo = peso === 'bold' ? 'bold' : 'normal';
     else if (tipo === 'nome' || tipo === 'corpo') estilo = 'italic';
+    else if (tipo === 'assinatura') estilo = this.temFontes ? 'normal' : 'italic';
     else if (!this.temFontes) estilo = 'bold';
     this.pdf.setFont(fam, estilo);
     this.pdf.setFontSize(tamanho);
@@ -362,7 +366,7 @@ export async function montarCertificadoPDF(certificado) {
   const assets = await carregarAssets();
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: true });
   if (assets) {
-    const familia = { Montserrat: 'Montserrat', Cinzel: 'Cinzel', PlayfairDisplay: 'PlayfairDisplay', CormorantGaramond: 'CormorantGaramond' };
+    const familia = { Montserrat: 'Montserrat', Cinzel: 'Cinzel', PlayfairDisplay: 'PlayfairDisplay', CormorantGaramond: 'CormorantGaramond', HerrVonMuellerhoff: 'HerrVonMuellerhoff' };
     assets.fontes.forEach(({ arquivo, estilo, base64 }) => {
       pdf.addFileToVFS(arquivo, base64);
       pdf.addFont(arquivo, familia[arquivo.split('-')[0]], estilo);
@@ -431,6 +435,17 @@ export async function montarCertificadoPDF(certificado) {
 
   pdf.line(colDir - meiaLinha, linhaY, colDir + meiaLinha, linhaY);
   if (ASSINATURA_CERTIFICADO.nome) {
+    // Assinatura manuscrita sobre a linha, levemente inclinada como à caneta.
+    // Só com a fonte real: sem ela, um itálico qualquer pareceria falso.
+    if (p.temFontes) {
+      const angulo = 4;
+      const rad = (angulo * Math.PI) / 180;
+      const cabe = meiaLinha * 2 - 6;
+      p.fonte('assinatura', 30).cor(COR.caneta);
+      if (p.largura(ASSINATURA_CERTIFICADO.nome) > cabe) pdf.setFontSize((30 * cabe) / p.largura(ASSINATURA_CERTIFICADO.nome));
+      const w = p.largura(ASSINATURA_CERTIFICADO.nome);
+      pdf.text(ASSINATURA_CERTIFICADO.nome, colDir - (w / 2) * Math.cos(rad), linhaY - 2.4 + (w / 2) * Math.sin(rad), { angle: angulo });
+    }
     p.fonte('sans', 7.4, 'bold').cor(COR.tinta);
     p.centro(ASSINATURA_CERTIFICADO.nome, linhaY + 4.6, colDir);
     p.fonte('sans', 6.2).cor(COR.mudo);

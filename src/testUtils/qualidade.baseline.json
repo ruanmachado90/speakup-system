@@ -32,7 +32,7 @@
     "src/pages/Turmas.jsx": 7,
     "src/pages/VerificarCertificado.jsx": 2,
     "src/utils/boletim.js": 27,
-    "src/utils/certificadoPDF.js": 11,
+    "src/utils/certificadoPDF.js": 12,
     "src/utils/constants.js": 1,
     "src/utils/export.js": 24,
     "src/utils/print.js": 36,

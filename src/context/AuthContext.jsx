@@ -4,7 +4,8 @@
  * Roles:
  *  'admin'      → Google Sign-In + doc /users/{uid} com role:'admin'
  *  'secretaria' → Google Sign-In + doc /users/{uid} com role:'secretaria'
- *  'professor'  → Email magic link (passwordless)
+ *  'professor'  → E-mail e senha (sem doc de equipe)
+ *  E-mail e senha com doc /users/{uid} role:'admin'|'secretaria' → esse role
  *  null         → autenticado mas sem role (acesso negado ao painel admin)
  */
 import React, { createContext, useContext, useEffect, useState } from 'react';
@@ -52,10 +53,23 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      // Magic link (passwordless) → providerId === 'password' no Firebase SDK
+      // E-mail e senha → providerId === 'password' no Firebase SDK.
+      // Normalmente é professor; mas uma conta de equipe (ex.: agente de IA
+      // de testes) pode entrar por senha com role admin/secretaria em users/{uid}.
       if (providerId === 'password') {
-        setRole('professor');
-        setUser(firebaseUser);
+        setRoleLoading(true);
+        let papel = 'professor';
+        try {
+          const snap = await getDoc(doc(db, 'users', firebaseUser.uid));
+          const salvo = snap.exists() ? snap.data().role : null;
+          if (salvo === 'admin' || salvo === 'secretaria') papel = salvo;
+        } catch {
+          // sem leitura do doc: mantém o comportamento antigo (professor)
+        } finally {
+          setRole(papel);
+          setUser(firebaseUser);
+          setRoleLoading(false);
+        }
         return;
       }
 

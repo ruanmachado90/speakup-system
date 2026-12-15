@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut } from 'firebase/auth';
+import { signInWithPopup, signInWithCredential, signInWithEmailAndPassword, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useNavigate, Link } from 'react-router-dom';
 import { auth, db, googleProvider, AMBIENTE } from '../firebase';
@@ -24,6 +24,9 @@ function GoogleIcon() {
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [comSenha, setComSenha] = useState(false);
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
   const navigate = useNavigate();
 
   const entrar = async (fazerLogin) => {
@@ -43,8 +46,18 @@ export default function LoginPage() {
 
       navigate('/', { replace: true });
     } catch (err) {
-      if (err.code !== 'auth/popup-closed-by-user') {
-        setError('Erro ao entrar com Google. Tente novamente.');
+      const msgsSenha = {
+        'auth/invalid-credential': 'E-mail ou senha incorretos.',
+        'auth/wrong-password': 'E-mail ou senha incorretos.',
+        'auth/user-not-found': 'E-mail ou senha incorretos.',
+        'auth/invalid-email': 'E-mail inválido.',
+        'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos.',
+        'auth/user-disabled': 'Conta desativada.',
+      };
+      if (msgsSenha[err.code]) {
+        setError(msgsSenha[err.code]);
+      } else if (err.code !== 'auth/popup-closed-by-user') {
+        setError('Erro ao entrar. Tente novamente.');
       }
     } finally {
       setLoading(false);
@@ -52,6 +65,14 @@ export default function LoginPage() {
   };
 
   const handleGoogle = () => entrar(() => signInWithPopup(auth, googleProvider));
+
+  // Conta de equipe com senha (ex.: agente de IA de testes). O papel continua
+  // vindo de users/{uid}; professor que tentar por aqui cai no "sem permissão".
+  const handleSenha = (e) => {
+    e.preventDefault();
+    if (!email.trim() || !senha) return;
+    entrar(() => signInWithEmailAndPassword(auth, email.trim().toLowerCase(), senha));
+  };
 
   // Só no emulador: login "Google" falso, aceito apenas pelo emulador local.
   // O papel continua vindo de users/{uid}, criado por `npm run emuladores:dados`.
@@ -93,6 +114,46 @@ export default function LoginPage() {
           )}
           {loading ? 'Entrando...' : 'Continuar com Google'}
         </button>
+
+        {comSenha ? (
+          <form onSubmit={handleSenha} className="mt-4 space-y-3 text-left">
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="E-mail"
+              aria-label="E-mail"
+              autoComplete="username"
+              required
+              className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent"
+            />
+            <input
+              type="password"
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+              placeholder="Senha"
+              aria-label="Senha"
+              autoComplete="current-password"
+              required
+              className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent"
+            />
+            <button
+              type="submit"
+              disabled={loading || !email.trim() || !senha}
+              className="w-full py-3 bg-accent text-white rounded-xl font-semibold text-sm hover:bg-accent-hover disabled:opacity-50 transition-colors"
+            >
+              {loading ? 'Entrando...' : 'Entrar'}
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setComSenha(true)}
+            className="mt-4 text-xs text-slate-500 hover:text-accent hover:underline"
+          >
+            Entrar com e-mail e senha
+          </button>
+        )}
 
         {AMBIENTE.emulador && (
           <div className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-left">

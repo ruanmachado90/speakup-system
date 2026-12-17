@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { FilePlus2, MessageCircle, Link2, CheckCheck, X } from 'lucide-react';
+import { FilePlus2, MessageCircle, Link2, CheckCheck, X, RefreshCw } from 'lucide-react';
 import {
   podeEnviar, gruposDeEnvio, linkDoConvite, csvConvites, SITUACAO_CONVITE,
 } from '../../utils/renovacaoEnvio';
 import FilaEnvio from './FilaEnvio';
 import { NaoRenovaraModal, AjustarValorModal, ConfirmarEnvioModal } from './ConviteModais';
+import RenovacaoAutomaticaModal, { MensagensRenovacao } from './RenovacaoAutomaticaModal';
+import { podeRenovarAutomatico } from '../../utils/renovacaoAutomatica';
 
 const TONS_AVISO = {
   success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
@@ -65,6 +67,7 @@ export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, 
   const enviaveis = sel.filter((l) => podeEnviar(l.convite));
   const prontos = enviaveis.filter((l) => !l.convite.revisarValor);
   const aRevisar = enviaveis.length - prontos.length;
+  const automaticos = sel.filter((l) => podeRenovarAutomatico(l.convite));
   const student = (id) => students.find((s) => s.id === id);
 
   const executar = async (fn, sucesso) => {
@@ -107,6 +110,10 @@ export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, 
       executar(() => renovacoes.marcarIrmao(c.codigo, !c.descontoIrmao, uid), () => (c.descontoIrmao ? 'Desconto de irmão retirado.' : 'Desconto de irmão marcado.'));
     } else if (tipo === 'desfazer') {
       executar(() => renovacoes.desfazerNaoRenovara(c.codigo, uid), () => `${l.nome} voltou para a campanha.`);
+    } else if (tipo === 'desfazerAutomatica') {
+      executar(() => renovacoes.desfazerAutomatica(c.codigo, uid), () => `Renovação automática de ${l.nome} desfeita.`);
+    } else if (tipo === 'automatica') {
+      setModal({ tipo: 'automatica', linhas: [l] });
     } else {
       setModal({ tipo, l });
     }
@@ -115,6 +122,11 @@ export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, 
   const avisoFechada = aberta ? undefined : 'Abra a campanha na configuração para enviar';
   const barra = selecionados.size > 0 && (
     <>
+      <button type="button" className={btnCls} disabled={!automaticos.length || ocupado}
+        title="Confirma a renovação sem a família responder o link (ex.: adultos)"
+        onClick={() => setModal({ tipo: 'automatica', linhas: automaticos })}>
+        <RefreshCw size={14} aria-hidden="true" /> Renovação automática ({automaticos.length})
+      </button>
       <button type="button" className={btnCls} disabled={!semConvite.length || ocupado} onClick={gerar}>
         <FilePlus2 size={14} aria-hidden="true" /> Gerar convites ({semConvite.length})
       </button>
@@ -149,6 +161,17 @@ export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, 
             await renovacoes.registrarEnvio(prontos.map((l) => l.convite.codigo), { canal: 'manual', por: uid });
             showToast('Envio registrado.', 'success');
           }} />
+      )}
+      {modal?.tipo === 'automatica' && (
+        <RenovacaoAutomaticaModal linhas={modal.linhas} campanha={campanha} onClose={fechar}
+          onConfirmar={async (itens) => {
+            const n = await renovacoes.renovarAutomatico({ itens: itens.map((i) => ({ ...i, student: student(i.linha.id) })), campanha, por: uid });
+            showToast(`Renovação confirmada para ${n} aluno(s).`, 'success');
+          }} />
+      )}
+      {modal?.tipo === 'mensagemAutomatica' && (
+        <MensagensRenovacao campanha={campanha} onClose={fechar} titulo="Mensagem da renovação"
+          itens={[{ linha: modal.l, escolha: modal.l.convite.resposta }]} />
       )}
       {fila && (
         <FilaEnvio grupos={fila.grupos} semTelefone={fila.semTelefone} campanha={campanha} origem={origem()}

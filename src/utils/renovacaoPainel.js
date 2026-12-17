@@ -13,6 +13,21 @@ const idDoMembro = (m) => (m && typeof m === 'object' ? m.id : m);
 const normalizar = (s) => String(s || '').normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
 
 /**
+ * Como o aluno paga hoje: dia do vencimento da parcela mais recente e a forma
+ * da última parcela paga (base da renovação automática; null se não souber).
+ */
+export function pagamentoHabitual(parcelas = []) {
+  const validas = parcelas.filter((p) => p.status !== 'cancelada' && /^\d{4}-\d{2}-\d{2}/.test(String(p.dueDate || '')));
+  const porData = (a, b) => String(b.dueDate).localeCompare(String(a.dueDate));
+  const ultima = [...validas].sort(porData)[0];
+  const paga = validas.filter((p) => p.status === 'Pago' && p.paymentMethod).sort(porData)[0];
+  return {
+    dia: ultima ? Number(String(ultima.dueDate).slice(8, 10)) : null,
+    forma: paga ? paga.paymentMethod : null,
+  };
+}
+
+/**
  * Uma linha por aluno ATIVO, ordenada por nome.
  * Nada aqui grava: é o que a secretaria confere antes de qualquer envio.
  */
@@ -64,6 +79,7 @@ export function montarLinhas({ students = [], payments = [], turmas = [], campan
       parcela12NoPrazo: plano12 && pctNoPrazo
         ? calcularPlano({ mensalidadeCentavos: nova, plano: plano12, desconto: { id: 'renovacao_no_prazo', pct: pctNoPrazo } }).valorPagamento
         : nova,
+      habitual: pagamentoHabitual(parcelas),
       contratoAte: ate,
       contratoInvadeAno: Boolean(ate && ate >= `${ano}-01`),
       antigas: { cancelar: antigas.cancelar.length, bloqueiam: antigas.bloqueiam.length },
@@ -147,6 +163,7 @@ export function resumoResposta(convite, campanha) {
     dia: r.diaVencimento || null,
     respondidaEm: ms,
     respondidaEmBR: diaBR(ms),
+    automatica: r.canal === 'automatica',
   };
 }
 

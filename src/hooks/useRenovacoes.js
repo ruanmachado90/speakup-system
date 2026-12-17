@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { arrayUnion, collection, doc, onSnapshot, query, runTransaction, where, writeBatch } from 'firebase/firestore';
+import { arrayUnion, collection, deleteField, doc, onSnapshot, query, runTransaction, serverTimestamp, where, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import { APP_ID } from '../utils/constants';
 import { gerarCodigo } from '../utils/renovacao';
@@ -7,6 +7,7 @@ import {
   montarConvite, conviteNaoRenovara, convitePorAluno, patchEnvio, patchMensalidadeBase,
   patchNaoRenovara, patchDesfazerNaoRenovara, patchIrmao,
 } from '../utils/renovacaoEnvio';
+import { conviteAutomatico, patchRenovacaoAutomatica, patchDesfazerAutomatica } from '../utils/renovacaoAutomatica';
 
 const col = (nome) => collection(db, 'artifacts', APP_ID, 'public', 'data', nome);
 const refConvite = (codigo) => doc(col('renovacoes'), codigo);
@@ -74,7 +75,11 @@ export function useRenovacoes(ano) {
   const alterar = useCallback((codigo, montarPatch) => runTransaction(db, async (tx) => {
     const snap = await tx.get(refConvite(codigo));
     if (!snap.exists()) throw new Error('Convite não encontrado.');
-    const { entradaHistorico, nota, ...campos } = montarPatch({ ...snap.data(), codigo });
+    const { entradaHistorico, nota, apagar = [], ...campos } = montarPatch({ ...snap.data(), codigo });
+    // A resposta leva o horário do servidor, como a do link (antes do
+    // deleteField: o marcador de apagar também é um objeto).
+    if (campos.resposta) campos.resposta = { ...campos.resposta, respondidaEm: serverTimestamp() };
+    apagar.forEach((campo) => { campos[campo] = deleteField(); });
     tx.update(snap.ref, { ...campos, historico: arrayUnion(entradaHistorico) });
     if (nota) tx.set(refNota(codigo), nota);
     else if (nota === null) tx.delete(refNota(codigo));
@@ -107,11 +112,41 @@ export function useRenovacoes(ano) {
     [alterar]
   );
 
+  /**
+   * Renovação automática (utils/renovacaoAutomatica.js): responde pelo aluno.
+   * Quem tem convite sem resposta → respondido; quem não tem → convite novo
+   * já respondido. Devolve quantos confirmou.
+   * @param {{ itens: Array<{ student, linha, escolha }>, campanha, por }} p
+   */
+  const renovarAutomatico = useCallback(async ({ itens, campanha, por }) => {
+    const jaTem = convitePorAluno(convites || []);
+    const agora = Date.now();
+    const novos = itens.filter(({ student }) => student && !jaTem.has(student.id));
+    for (let i = 0; i < novos.length; i += LOTE) {
+      const lote = writeBatch(db);
+      novos.slice(i, i + LOTE).forEach(({ student, linha, escolha }) => {
+        const c = conviteAutomatico({ codigo: gerarCodigo(), student, linha, campanha, escolha, por, agora });
+        lote.set(refConvite(c.codigo), { ...c, resposta: { ...c.resposta, respondidaEm: serverTimestamp() } });
+      });
+      await lote.commit();
+    }
+    const existentes = itens.filter(({ student }) => student && jaTem.has(student.id));
+    await Promise.all(existentes.map(({ student, escolha }) =>
+      alterar(jaTem.get(student.id).codigo, (atual) => patchRenovacaoAutomatica(atual, escolha, { por }))));
+    return novos.length + existentes.length;
+  }, [convites, alterar]);
+
+  const desfazerAutomatica = useCallback(
+    (codigo, por) => alterar(codigo, (atual) => patchDesfazerAutomatica(atual, { por })),
+    [alterar]
+  );
+
   return {
     convites: convites || [],
     notas: notas || [],
     carregando: convites === undefined,
     erro,
     gerarConvites, registrarEnvio, naoRenovaraSemConvite, marcarNaoRenovara, desfazerNaoRenovara, ajustarBase, marcarIrmao,
+    renovarAutomatico, desfazerAutomatica,
   };
 }

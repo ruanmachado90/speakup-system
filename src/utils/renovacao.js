@@ -44,9 +44,12 @@ export const diaEmBrasilia = (ms) =>
  * @param {number} [p.respondidaEm] ms (horário do servidor); sem ele, a renovação
  *                                  no prazo não entra
  * @param {boolean} [p.irmao]       desconto de irmão marcado pela secretaria
+ * @param {boolean} [p.noPrazoGarantido] renovação automática: o desconto de
+ *                                  renovação no prazo vale mesmo confirmada depois
+ *                                  do encerramento (decisão do Ruan, 17/12/2026)
  * @returns {{ id, nome, pct, condicao? } | null}
  */
-export function descontoAplicavel({ campanha, planoId, respondidaEm, irmao = false }) {
+export function descontoAplicavel({ campanha, planoId, respondidaEm, irmao = false, noPrazoGarantido = false }) {
   const plano = planoDaCampanha(campanha, planoId);
   const candidatos = [];
 
@@ -58,7 +61,7 @@ export function descontoAplicavel({ campanha, planoId, respondidaEm, irmao = fal
   const ate = noPrazo?.respostaAte || campanha.encerramento;
   if (
     noPrazo?.pct > 0 && (noPrazo.planos || []).includes(planoId) &&
-    respondidaEm != null && ate && diaEmBrasilia(respondidaEm) <= ate
+    (noPrazoGarantido || (respondidaEm != null && ate && diaEmBrasilia(respondidaEm) <= ate))
   ) {
     // Condições conferidas depois (efetivação e etapa 7b); `emDia` vale salvo
     // se a campanha desligar (campanhas antigas não têm o campo).
@@ -112,12 +115,12 @@ export function calcularPlano({ mensalidadeCentavos, plano, desconto = null }) {
 }
 
 /** Os planos da campanha já calculados para um aluno (o que a página mostra). */
-export function opcoesDePlano({ campanha, mensalidadeBaseCentavos, respondidaEm, irmao = false }) {
+export function opcoesDePlano({ campanha, mensalidadeBaseCentavos, respondidaEm, irmao = false, noPrazoGarantido = false }) {
   const mensalidade = reajustar(mensalidadeBaseCentavos, campanha.reajustePct, campanha.arredondamento);
   const opcoes = campanha.planos.map((plano) => calcularPlano({
     mensalidadeCentavos: mensalidade,
     plano,
-    desconto: descontoAplicavel({ campanha, planoId: plano.id, respondidaEm, irmao }),
+    desconto: descontoAplicavel({ campanha, planoId: plano.id, respondidaEm, irmao, noPrazoGarantido }),
   }));
   const cheio = mensalidade * 12;
   return { mensalidade, opcoes: opcoes.map((o) => ({ ...o, economia: cheio - o.total })) };
@@ -309,7 +312,8 @@ const TRANSICOES = {
   [S.ENVIADA]: [S.ENVIADA, S.ABERTA, S.RESPONDIDA, S.NAO_RENOVARA, S.EXPIRADA, S.CANCELADA],
   [S.ABERTA]: [S.RESPONDIDA, S.NAO_RENOVARA, S.EXPIRADA, S.CANCELADA],
   // reabrir = voltar para "aberta" (família quer trocar o plano), só antes de efetivar
-  [S.RESPONDIDA]: [S.EFETIVADA, S.AGUARDANDO, S.ABERTA, S.NAO_RENOVARA, S.CANCELADA],
+  // desfazer renovação automática = voltar a gerada/enviada (onde estava)
+  [S.RESPONDIDA]: [S.EFETIVADA, S.AGUARDANDO, S.ABERTA, S.GERADA, S.ENVIADA, S.NAO_RENOVARA, S.CANCELADA],
   [S.AGUARDANDO]: [S.EFETIVADA, S.ABERTA, S.NAO_RENOVARA, S.CANCELADA],
   [S.EFETIVADA]: [S.CANCELADA],
   [S.NAO_RENOVARA]: [S.GERADA], // desfazer "não renovará"

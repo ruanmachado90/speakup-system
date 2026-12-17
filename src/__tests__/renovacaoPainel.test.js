@@ -116,7 +116,7 @@ describe('respostas das famílias', () => {
 
   it('resumo da resposta usa o rótulo do plano e o dia de Brasília', () => {
     expect(resumoResposta(amostra[0].convite, campanha)).toEqual({
-      plano: '12 parcelas', forma: 'PIX', dia: 10, respondidaEm: em, respondidaEmBR: '18/11/2026',
+      plano: '12 parcelas', forma: 'PIX', dia: 10, respondidaEm: em, respondidaEmBR: '18/11/2026', automatica: false,
     });
     expect(resumoResposta(amostra[2].convite, campanha)).toMatchObject({ plano: 'Semestralidade', respondidaEmBR: null });
     expect(resumoResposta(amostra[3].convite, campanha)).toBeNull();

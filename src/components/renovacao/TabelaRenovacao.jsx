@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Search, Link2, Pencil, Users, UserX, Undo2 } from 'lucide-react';
+import { Search, Link2, Pencil, Users, UserX, Undo2, RefreshCw, MessageCircle } from 'lucide-react';
 import {
   filtrarLinhas, contarPorGrupo, GRUPOS_FILTRO, contarPorSituacao, SITUACOES_FILTRO, abertoEmBR,
 } from '../../utils/renovacaoPainel';
 import { SITUACAO_CONVITE, podeAjustar, conviteComValorDoAno } from '../../utils/renovacaoEnvio';
 import { STATUS } from '../../utils/renovacao';
+import { podeDesfazerAutomatica } from '../../utils/renovacaoAutomatica';
 
 const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const mesAno = (ym) => (ym ? `${ym.slice(5, 7)}/${ym.slice(0, 4)}` : '');
@@ -41,11 +42,14 @@ function CelulaConvite({ l, onAcao }) {
     return (
       <div className="flex items-center gap-2">
         <span className="text-su-xs text-content-muted">Sem convite</span>
+        <AcaoIcone rotulo="Renovação automática" onClick={() => onAcao('automatica', l)}><RefreshCw size={14} aria-hidden="true" /></AcaoIcone>
         <AcaoIcone rotulo="Não renovará" onClick={() => onAcao('naoRenovara', l)}><UserX size={14} aria-hidden="true" /></AcaoIcone>
       </div>
     );
   }
-  const [rotulo, tom] = SITUACAO_CONVITE[c.status] || [c.status, 'neutro'];
+  const [rotulo, tom] = podeDesfazerAutomatica(c)
+    ? ['Renovação automática', 'sucesso']
+    : SITUACAO_CONVITE[c.status] || [c.status, 'neutro'];
   const ajustavel = podeAjustar(c);
   return (
     <div className="space-y-1.5">
@@ -58,7 +62,9 @@ function CelulaConvite({ l, onAcao }) {
           <strong className="font-semibold">{l.resposta.plano}</strong>
           {l.resposta.forma && ` · ${l.resposta.forma}`}
           {l.resposta.dia && ` · dia ${l.resposta.dia}`}
-          {l.resposta.respondidaEmBR && <span className="block text-content-muted">respondeu em {l.resposta.respondidaEmBR}</span>}
+          {l.resposta.respondidaEmBR && (
+            <span className="block text-content-muted">{l.resposta.automatica ? 'renovação automática em' : 'respondeu em'} {l.resposta.respondidaEmBR}</span>
+          )}
         </p>
       ) : c.status === STATUS.ABERTA && abertoEmBR(c) && (
         <p className="text-[11px] text-content-muted">abriu em {abertoEmBR(c)}</p>
@@ -69,9 +75,16 @@ function CelulaConvite({ l, onAcao }) {
         )}
         {ajustavel && (
           <>
+            <AcaoIcone rotulo="Renovação automática" onClick={() => onAcao('automatica', l)}><RefreshCw size={14} aria-hidden="true" /></AcaoIcone>
             <AcaoIcone rotulo="Ajustar valor" onClick={() => onAcao('valor', l)}><Pencil size={14} aria-hidden="true" /></AcaoIcone>
             <AcaoIcone rotulo={c.descontoIrmao ? 'Tirar desconto de irmão' : 'Dar desconto de irmão'} pressionado={Boolean(c.descontoIrmao)}
               onClick={() => onAcao('irmao', l)}><Users size={14} aria-hidden="true" /></AcaoIcone>
+          </>
+        )}
+        {podeDesfazerAutomatica(c) && (
+          <>
+            <AcaoIcone rotulo="Mensagem da renovação" onClick={() => onAcao('mensagemAutomatica', l)}><MessageCircle size={14} aria-hidden="true" /></AcaoIcone>
+            <AcaoIcone rotulo="Desfazer renovação automática" onClick={() => onAcao('desfazerAutomatica', l)}><Undo2 size={14} aria-hidden="true" /></AcaoIcone>
           </>
         )}
         {c.status === STATUS.NAO_RENOVARA ? (

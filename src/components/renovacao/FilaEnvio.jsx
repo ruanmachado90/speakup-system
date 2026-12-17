@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, MessageCircle, Copy, SkipForward, PhoneOff, Check } from 'lucide-react';
-import { mensagemDoGrupo, urlWhatsApp } from '../../utils/renovacaoEnvio';
+import { mensagemDoGrupo, urlWhatsApp, MODELOS_MENSAGEM, modeloDoGrupo, textoDoModelo } from '../../utils/renovacaoEnvio';
 
 const btnSec = 'px-3 py-2 rounded-su-sm border border-strong bg-surface-card text-su-sm font-semibold text-content-body flex items-center gap-2 hover:bg-gr-50 disabled:opacity-50 focus:outline-none focus-visible:shadow-ring-accent';
 const btnPri = 'px-4 py-2 rounded-su-sm bg-accent text-white text-su-sm font-semibold flex items-center gap-2 hover:bg-accent-hover disabled:opacity-50 focus:outline-none focus-visible:shadow-ring-accent';
@@ -43,11 +43,13 @@ export default function FilaEnvio({ grupos, semTelefone, campanha, origem, onEnv
   const [semWhatsApp, setSemWhatsApp] = useState([]);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [trocado, setTrocado] = useState(null); // modelo escolhido à mão para a família atual
   const principal = useRef(null);
 
-  const msg = (grupo) => mensagemDoGrupo({ modelo: campanha.mensagemWhatsApp, grupo, campanha, origem });
+  const msg = (grupo, modelo = modeloDoGrupo(grupo)) => mensagemDoGrupo({ modelo: textoDoModelo(campanha, modelo), grupo, campanha, origem });
   const atual = grupos[indice];
-  const proximo = () => { setErro(''); setIndice((i) => i + 1); };
+  const modeloAtual = atual ? trocado || modeloDoGrupo(atual) : null;
+  const proximo = () => { setErro(''); setTrocado(null); setIndice((i) => i + 1); };
 
   useEffect(() => { principal.current?.focus(); }, [indice]);
   useEffect(() => {
@@ -58,7 +60,7 @@ export default function FilaEnvio({ grupos, semTelefone, campanha, origem, onEnv
 
   const enviarAtual = async () => {
     // abre a aba já no clique (senão o navegador bloqueia o pop-up)
-    window.open(urlWhatsApp(atual.telefone, msg(atual)), '_blank', 'noopener');
+    window.open(urlWhatsApp(atual.telefone, msg(atual, modeloAtual)), '_blank', 'noopener');
     setOcupado(true);
     try {
       await onEnviado(atual.itens.map((i) => i.convite.codigo), 'whatsapp');
@@ -108,7 +110,18 @@ export default function FilaEnvio({ grupos, semTelefone, campanha, origem, onEnv
               </div>
               <div>
                 <p className="text-su-xs uppercase tracking-wide text-content-muted mb-1">Mensagem</p>
-                <p className="whitespace-pre-wrap break-words rounded-su-sm border border-subtle bg-surface-sunken p-3 text-su-sm text-content-body">{msg(atual)}</p>
+                <div role="radiogroup" aria-label="Texto da mensagem" className="mb-2 flex flex-wrap gap-1">
+                  {MODELOS_MENSAGEM.map((m) => (
+                    <button key={m.id} type="button" role="radio" aria-checked={modeloAtual === m.id} title={m.ajuda}
+                      onClick={() => setTrocado(m.id)}
+                      className={`rounded-full border px-3 py-1 text-su-xs font-semibold focus:outline-none focus-visible:shadow-ring-accent ${
+                        modeloAtual === m.id ? 'border-accent bg-accent text-white' : 'border-strong bg-surface-card text-content-body hover:bg-gr-50'
+                      }`}>
+                      {m.rotulo}{modeloDoGrupo(atual) === m.id ? ' (indicado)' : ''}
+                    </button>
+                  ))}
+                </div>
+                <p className="whitespace-pre-wrap break-words rounded-su-sm border border-subtle bg-surface-sunken p-3 text-su-sm text-content-body">{msg(atual, modeloAtual)}</p>
               </div>
               {erro && <p role="alert" className="rounded-su-sm border border-red-200 bg-red-50 px-3 py-2 text-su-sm text-red-800">{erro}</p>}
               <div className="flex flex-wrap gap-2">
@@ -122,7 +135,7 @@ export default function FilaEnvio({ grupos, semTelefone, campanha, origem, onEnv
                   <PhoneOff size={14} aria-hidden="true" /> Sem WhatsApp
                 </button>
               </div>
-              <p className="text-su-xs text-content-muted">Enter abre o WhatsApp da família atual. Pular deixa o convite como está para enviar depois.</p>
+              <p className="text-su-xs text-content-muted">O texto já vem escolhido pela situação: convite no 1º envio, lembrete para quem recebeu e não abriu, lembrete (abriu) para quem abriu e não concluiu. Enter abre o WhatsApp da família atual. Pular deixa o convite como está para enviar depois.</p>
             </>
           ) : (
             <div className="rounded-su-sm border border-emerald-200 bg-emerald-50 p-3 text-su-sm text-emerald-900">

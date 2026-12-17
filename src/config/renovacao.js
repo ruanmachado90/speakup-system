@@ -45,15 +45,42 @@ export const CAMPANHA_PADRAO_2027 = {
   faixaMensalidadeRegular: { min: 100, max: 400 },
   cursosRevisaoManual: ['VIP', 'COMPANY'],   // trecho no nome do curso, sem acento/caixa
   paginaFamilia: PAGINA_FAMILIA_PADRAO,
-  // Texto do WhatsApp (editável). Campos: {responsavel} {alunos} {ano} {prazo} {links}
+  // Textos do WhatsApp (editáveis). Campos: {responsavel} {alunos} {ano}
+  // {prazo} {dia_prazo} {desconto} {links}. A fila escolhe o texto pela
+  // situação do convite (ver modeloDoGrupo em utils/renovacaoEnvio.js).
   mensagemWhatsApp: [
-    'Olá, {responsavel}!',
+    'Olá, {responsavel}! Tudo bem?',
     '',
-    'A renovação de matrícula de {alunos} para {ano} na SpeakUp English School está aberta até {prazo}.',
-    'Pelo link abaixo você confere os valores, escolhe a forma de pagamento e assina o contrato:',
+    'A renovação de matrícula de {alunos} para {ano} na SpeakUp English School já está aberta.',
+    '',
+    'Quem renova até {prazo} garante o desconto de renovação antecipada ({desconto} na mensalidade em 12x, para quem está com as mensalidades em dia).',
+    '',
+    'Pelo link abaixo você confere os valores, escolhe a forma de pagamento e assina o contrato, tudo em poucos minutos:',
     '{links}',
     '',
-    'Qualquer dúvida, estamos à disposição.',
+    'Qualquer dúvida, é só responder esta mensagem.',
+    'Equipe SpeakUp',
+  ].join('\n'),
+  // Lembrete para quem recebeu o link e ainda não abriu
+  mensagemLembrete: [
+    'Olá, {responsavel}! Passando para lembrar que a renovação de matrícula de {alunos} para {ano} vai até {dia_prazo}.',
+    '',
+    'Depois dessa data, o desconto de renovação antecipada ({desconto} na mensalidade em 12x) deixa de valer.',
+    '',
+    'O link é o mesmo que enviamos antes:',
+    '{links}',
+    '',
+    'Se preferir, responda aqui que a gente ajuda.',
+    'Equipe SpeakUp',
+  ].join('\n'),
+  // Lembrete para quem abriu o link e não concluiu
+  mensagemLembreteAbriu: [
+    'Olá, {responsavel}! A renovação de matrícula de {alunos} para {ano} foi iniciada, mas ainda não foi concluída.',
+    '',
+    'Falta só escolher a forma de pagamento e assinar o contrato. O prazo com desconto vai até {dia_prazo}:',
+    '{links}',
+    '',
+    'Se ficou alguma dúvida sobre valores ou condições, responda esta mensagem que a secretaria explica.',
     'Equipe SpeakUp',
   ].join('\n'),
 };

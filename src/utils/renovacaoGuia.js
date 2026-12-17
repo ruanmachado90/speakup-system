@@ -4,7 +4,7 @@
  * O texto em si fica em content/renovacaoGuia.js.
  */
 import { diaEmBrasilia } from './renovacao';
-import { MENSAGEM_PADRAO } from './renovacaoEnvio';
+import { textoDoModelo } from './renovacaoEnvio';
 
 const dataBR = (iso) => (iso ? iso.split('-').reverse().join('/') : null);
 const pct = (n) => `${String(n).replace('.', ',')}%`;
@@ -57,6 +57,7 @@ export function variaveisDaCampanha(campanha) {
     fimBeneficio: dataBR(prazo.respostaAte || campanha.encerramento),
     pagamentoBeneficio: dataBR(prazo.primeiraParcelaPagaAte),
     reajuste: Number.isFinite(campanha.reajustePct) ? pct(campanha.reajustePct) : null,
+    desconto: prazo.pct > 0 ? pct(prazo.pct) : null,
     beneficios: descontos.length ? `${descontos.join('; ')}. Os descontos não se somam: vale o maior.` : null,
     planos: listaPorExtenso((campanha.planos || []).map((p) => p.rotulo), 'e'),
     formas: listaPorExtenso(campanha.formasPagamento),
@@ -99,15 +100,20 @@ export function textoParaCopiar(texto, vars) {
 }
 
 /**
- * Modelo do convite no formato do guia: o texto salvo na campanha usa
- * {alunos}/{prazo}/{links}; aqui viram {aluno}/{encerramento}/{link}.
+ * Texto da fila do WhatsApp (convite ou lembretes) no formato do guia: o
+ * texto salvo na campanha usa {alunos}/{prazo}/{dia_prazo}/{links}; aqui
+ * viram {aluno}/{encerramento}/{encerramento}/{link}.
  */
-export function modeloConvite(campanha) {
-  return (campanha.mensagemWhatsApp || MENSAGEM_PADRAO)
+export function modeloDaFila(campanha, id = 'convite') {
+  return textoDoModelo(campanha, id)
     .replaceAll('{alunos}', '{aluno}')
+    .replaceAll('{dia_prazo}', '{encerramento}')
     .replaceAll('{prazo}', '{encerramento}')
     .replaceAll('{links}', '{link}');
 }
+
+/** Modelo do convite no formato do guia. */
+export const modeloConvite = (campanha) => modeloDaFila(campanha, 'convite');
 
 export const DIAS_DE_ENVIO = 7; // "abertura e dias seguintes"
 

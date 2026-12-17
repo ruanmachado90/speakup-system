@@ -1,11 +1,19 @@
 import { CATEGORIAS, calcularConceito } from '../hooks/useNotas';
+import logoUrl from '../assets/logo-speakup-azul.png';
 
-const LOGO_AZUL_URL = 'https://www.speakupcataguases.com/wp-content/uploads/2026/02/logo-speakup-azul.png';
+// A logo sai do próprio sistema (mesma origem): o "Baixar PDF" fotografa a
+// página com html2canvas, e imagem de outro domínio sem CORS sujaria o canvas.
+// Endereço absoluto porque o documento é escrito numa aba nova (about:blank).
+export const logoAbsoluta = () => {
+  try { return new URL(logoUrl, window.location.href).href; } catch { return logoUrl; }
+};
+
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
 
 // Raio/perímetro do círculo de resultado — fixo, não depende do aluno.
-const CIRC = +(2 * Math.PI * 90).toFixed(2);
+export const CIRC = +(2 * Math.PI * 90).toFixed(2);
 
-const conc = (n) => n != null ? calcularConceito(Math.round(n)) : '—';
+export const conc = (n) => n != null ? calcularConceito(Math.round(n)) : '—';
 const concColor = (c) => {
   if (!c || c === '—') return '#94a3b8';
   if (['A+', 'A'].includes(c)) return '#16a34a';
@@ -24,12 +32,11 @@ const CAT_ICONS = {
 
 const FAIXA_RANGES = { 'A+': '95–100', 'A': '90–94', 'B+': '85–89', 'B': '80–84', 'C+': '75–79', 'C': '70–74', 'C-': '60–69', 'D': '50–59', 'F': '< 50' };
 
-const STYLE = `
+export const STYLE = `
 :root{--blue:#0e48fe;--blue-06:rgba(14,72,254,.06);--blue-10:rgba(14,72,254,.10);--orange:#fc6e1f;--red:#f30961;--success:#16a34a;--muted:#525a68;--hint:#64748b;--title:'Manrope',sans-serif;--body:'Source Sans 3',sans-serif;}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 @page{size:A4 portrait;margin:12mm 14mm}
-html{background:#d6dde8}
-body{font-family:var(--body);background:#d6dde8;-webkit-font-smoothing:antialiased}
+body{font-family:var(--body);-webkit-font-smoothing:antialiased}
 .boletim-page{display:flex;align-items:flex-start;justify-content:center;padding:24px 16px 40px}
 .boletim{width:794px;max-width:100%;background:#fff;border-radius:14px;padding:26px 30px 28px;box-shadow:0 8px 28px rgba(15,23,42,.12)}
 .page-header{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;margin-bottom:16px;border-bottom:3px solid var(--blue)}
@@ -73,7 +80,7 @@ body{font-family:var(--body);background:#d6dde8;-webkit-font-smoothing:antialias
 .result-card{background:#fff;border:1px solid rgba(0,0,0,.07);border-radius:10px;padding:16px 10px 14px;display:flex;flex-direction:column;align-items:center}
 .r-title{font-family:var(--body);font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);margin-bottom:14px;text-align:center}
 .circle-wrap{position:relative;width:154px;height:154px;margin-bottom:8px}
-.circle-wrap svg{width:154px;height:154px;transform:rotate(-90deg)}
+.circle-wrap svg{width:154px;height:154px}
 .circle-bg{fill:none;stroke:rgba(14,72,254,.08);stroke-width:9}
 .circle-prog{fill:none;stroke:var(--blue);stroke-width:9;stroke-linecap:round;stroke-dasharray:${CIRC};transition:stroke-dashoffset 1.4s cubic-bezier(.22,1,.36,1)}
 .circle-inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
@@ -123,12 +130,12 @@ body{font-family:var(--body);background:#d6dde8;-webkit-font-smoothing:antialias
 
 // Monta o miolo (div .boletim) de um boletim — reaproveitado tanto pra
 // impressão individual quanto pro PDF em lote com vários alunos.
-function buildBoletimBody({ student, turmaInfo, notas, total1, total2, totalFinal, anoAtual, etapaLabel = '1º e 2º Semestre' }, circleId, animar) {
+export function buildBoletimBody({ student, turmaInfo, notas, total1, total2, totalFinal, anoAtual, etapaLabel = '1º e 2º Semestre' }, circleId, animar) {
   const fmt = (n) => n != null ? Math.round(n) : '—';
   const initials = (student.name || '??').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-  const turmaLabel = turmaInfo ? (turmaInfo.nome || turmaInfo.name || '') : (student.course || '—');
-  const nivelLabel = turmaInfo?.nivel || '—';
-  const professorLabel = student.teacher || '—';
+  const turmaLabel = esc(turmaInfo ? (turmaInfo.nome || turmaInfo.name || '') : (student.course || '—'));
+  const nivelLabel = esc(turmaInfo?.nivel || '—');
+  const professorLabel = esc(student.teacher || '—');
   const pct = totalFinal != null ? totalFinal / 100 : 0;
   const circOffset = +(CIRC * (1 - pct)).toFixed(2);
   const cFinal = conc(totalFinal);
@@ -164,7 +171,7 @@ function buildBoletimBody({ student, turmaInfo, notas, total1, total2, totalFina
   return `<div class="boletim">
 <div class="page-header">
   <div class="logo-area">
-    <img src="${LOGO_AZUL_URL}" alt="SpeakUp" />
+    <img src="${logoAbsoluta()}" alt="SpeakUp" />
   </div>
   <div class="title-area">
     <div class="boletim-title">Boletim Semestral</div>
@@ -178,7 +185,7 @@ function buildBoletimBody({ student, turmaInfo, notas, total1, total2, totalFina
 <div class="student-card">
   <div class="avatar-wrap">
     <div class="avatar">${initials}</div>
-    <div><div class="sname">${student.name}</div><div class="smeta">Aluno(a) &nbsp;•&nbsp; Ano letivo ${anoAtual}</div></div>
+    <div><div class="sname">${esc(student.name)}</div><div class="smeta">Aluno(a) &nbsp;•&nbsp; Ano letivo ${anoAtual}</div></div>
   </div>
   <div class="divider"></div>
   <div class="info-col" style="padding:0 14px">
@@ -228,7 +235,7 @@ function buildBoletimBody({ student, turmaInfo, notas, total1, total2, totalFina
   <div class="result-card">
     <div class="r-title">Resultado Final</div>
     <div class="circle-wrap">
-      <svg viewBox="0 0 200 200"><circle class="circle-bg" cx="100" cy="100" r="90"/><circle class="circle-prog" id="${circleId}" style="stroke-dashoffset:${dashoffsetInicial}" cx="100" cy="100" r="90"/></svg>
+      <svg viewBox="0 0 200 200"><g transform="rotate(-90 100 100)"><circle class="circle-bg" cx="100" cy="100" r="90"/><circle class="circle-prog" id="${circleId}" style="stroke-dashoffset:${dashoffsetInicial}" cx="100" cy="100" r="90"/></g></svg>
       <div class="circle-inner">
         <div class="c-score">${fmt(totalFinal)}</div>
         <div class="c-conc" style="color:${concColor(cFinal)}">${cFinal}</div>
@@ -272,29 +279,6 @@ function buildBoletimBody({ student, turmaInfo, notas, total1, total2, totalFina
 </div>`;
 }
 
-// Boletim de um único aluno, documento HTML completo pronto pra impressão.
-export function buildBoletimHTML(params) {
-  const circleId = 'cp-single';
-  const pct = params.totalFinal != null ? params.totalFinal / 100 : 0;
-  const circOffset = +(CIRC * (1 - pct)).toFixed(2);
-  const body = buildBoletimBody(params, circleId, true);
-  return `<!DOCTYPE html><html lang="pt-BR"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Boletim — ${params.student.name}</title>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>${STYLE}
-@media print{ #${circleId}{stroke-dashoffset:${circOffset}!important} }
-</style></head><body>
-<div class="boletim-page">${body}</div>
-<script>
-window.addEventListener('load',()=>{
-  const c=document.getElementById('${circleId}');
-  setTimeout(()=>{ if(c) c.style.strokeDashoffset='${circOffset}'; },300);
-});
-</script>
-</body></html>`;
-}
-
 // Boletins de vários alunos num único documento (um PDF só ao imprimir),
 // cada um em sua própria página. Sem animação — já nasce com o valor final,
 // então funciona corretamente mesmo se o professor mandar imprimir na hora.
@@ -306,7 +290,8 @@ export function buildBoletimLoteHTML(itemsParams, tituloDoc = 'Boletins da turma
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${tituloDoc}</title>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>${STYLE}</style></head><body>
+<style>${STYLE}
+html,body{background:#d6dde8}</style></head><body>
 ${bodies}
 </body></html>`;
 }

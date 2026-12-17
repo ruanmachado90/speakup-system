@@ -8,6 +8,9 @@ module.exports = {
   transform: {
     '^.+\\.[jt]sx?$': ['babel-jest', { presets: ["@babel/preset-env", ["@babel/preset-react", { runtime: "automatic" }]], plugins: ["./babel-plugin-import-meta-env.cjs"] }]
   },
-  setupFilesAfterEnv: ['<rootDir>/jest.setup.cjs'],
+  moduleNameMapper: {
+    '\\.(png|jpe?g|webp|gif|svg)$': '<rootDir>/jest.arquivoMock.cjs',
+  },
+  setupFilesAfterEnv:['<rootDir>/jest.setup.cjs'],
   extensionsToTreatAsEsm: ['.jsx'],
 };

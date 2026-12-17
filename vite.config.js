@@ -23,6 +23,10 @@ export default defineConfig({
       },
       output: {
         manualChunks(id) {
+          // Código de lib importado como texto (?raw, ex.: html2canvas/jsPDF
+          // que o boletim injeta na aba dele) fica no próprio chunk lazy —
+          // senão engordaria o vendor-pdf de recibos e contratos.
+          if (id.includes('?raw')) return undefined;
           // React e React-DOM em chunk separado.
           // prop-types e hoist-non-react-statics também entram aqui: são
           // dependências de tempo de inicialização de libs React (ex:

@@ -11,7 +11,7 @@ import { useUI } from '../context/UIContext';
 import { useConfirm } from '../hooks/useConfirm';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import FrequenciaAlunoModal from '../components/FrequenciaAlunoModal';
-import { buildBoletimHTML } from '../utils/boletim';
+import { buildBoletimHTML, abrirBoletimEmNovaAba } from '../utils/boletimPagina';
 import { ConfirmarMatriculaModal, ReativarMatriculaModal, CancelarMatriculaModal } from '../components/students/MatriculaModals';
 import { confirmarPreCadastro, descartarPreCadastro } from '../utils/handlers';
 import { colocarAlunoNaTurma } from '../utils/handlersTurmas';
@@ -141,12 +141,13 @@ export const Students = ({
       toastMsg('Boletim salvo com sucesso!');
     };
 
-  const gerarBoletim = async (student) => {
+  const gerarBoletim = (student) => {
     const turmaInfo = alunoTurmaMap.get(student.id);
     const turmaId = turmaInfo?.id;
     const anoAtual = new Date().getFullYear();
     setGeneratingBoletimId(student.id);
-    try {
+    // Nada de await antes daqui: a aba abre no próprio clique (senão o navegador bloqueia).
+    return abrirBoletimEmNovaAba(toastMsg, async () => {
       const semestres = [`${anoAtual}-1`, `${anoAtual}-2`];
       const dadosSems = await Promise.all(semestres.map(async (sem) => {
         if (!turmaId) return { avaliacoes: [], scores: {} };
@@ -173,13 +174,9 @@ export const Students = ({
       const totalFinal = total1 != null && total2 != null
         ? Math.round((total1 + total2) / 2)
         : total1 ?? total2 ?? null;
-      const win = window.open('', '_blank');
       const studentComNomeCanonico = { ...student, teacher: nomeProfessorExibido(student) };
-      win.document.write(buildBoletimHTML({ student: studentComNomeCanonico, turmaInfo, notas: notasPorSem, total1, total2, totalFinal, anoAtual }));
-      win.document.close();
-    } finally {
-      setGeneratingBoletimId(null);
-    }
+      return buildBoletimHTML({ student: studentComNomeCanonico, turmaInfo, notas: notasPorSem, total1, total2, totalFinal, anoAtual });
+    }).finally(() => setGeneratingBoletimId(null));
   };
   const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'ativo', 'cancelado', 'sem-turma'
   const [contratoFilter, setContratoFilter] = useState('all'); // 'all', 'assinado', 'pendente'

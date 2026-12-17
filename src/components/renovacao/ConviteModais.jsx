@@ -88,17 +88,41 @@ export function ConfirmarEnvioModal({ quantidade, onConfirmar, onClose }) {
  * Mensalidade-base do convite (antes do reajuste). Usado para VIP, In Company
  * e valores fora da faixa; salvar, mesmo sem mudar, confirma a revisão.
  */
-export function AjustarValorModal({ nome, convite, campanha, onConfirmar, onClose }) {
-  const [valor, setValor] = useState(() => (convite.mensalidadeBaseCentavos / 100).toFixed(2));
+export function AjustarValorModal({ nome, convite, linha = null, campanha, onConfirmar, onClose }) {
+  // Quem pagou o ano de uma vez: sugere a mensalidade equivalente (painel).
+  const pago = linha?.pagamentoAtual || null;
+  const sugestao = pago ? linha.mensalidadeAtual : null;
+  const comValorDoAno = pago && convite.mensalidadeBaseCentavos === pago.valorPagamento;
+  const [valor, setValor] = useState(() => ((comValorDoAno ? sugestao : convite.mensalidadeBaseCentavos) / 100).toFixed(2));
   const { erro, salvando, enviar } = useEnvio(onConfirmar, onClose);
   const base = paraCentavos(String(valor).replace(',', '.'));
   const nova = base > 0 ? reajustar(base, campanha.reajustePct, campanha.arredondamento) : 0;
+  const anoAnterior = campanha.anoLetivo - 1;
 
   return (
     <ModalShell icon={<BadgeDollarSign size={18} />} iconBg="bg-accent" title="Valor da renovação" subtitle={nome} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); enviar(String(valor).replace(',', '.')); }} className="p-5 space-y-4" noValidate>
+        {pago ? (
+          <div className="space-y-2 rounded-su-sm border border-subtle bg-gr-50 px-3 py-2.5 text-su-sm text-content-body">
+            <p>
+              Pagou {anoAnterior} em {pago.pagamentos === 1 ? '1 pagamento' : `${pago.pagamentos} pagamentos`} ({pago.rotulo.toLowerCase()})
+              de <strong>{brl(pago.valorPagamento)}</strong>. Isso não é mensalidade.
+            </p>
+            <p className="tabular-nums">
+              Mensalidade equivalente{pago.descontoPct ? `, sem o desconto de ${String(pago.descontoPct).replace('.', ',')}% do plano` : ''}:{' '}
+              <strong className="text-content-strong">{brl(sugestao)}</strong>
+              {base !== sugestao && (
+                <button type="button" onClick={() => setValor((sugestao / 100).toFixed(2))}
+                  className="ml-2 font-semibold text-accent underline underline-offset-2 hover:text-accent-hover">Usar este valor</button>
+              )}
+            </p>
+          </div>
+        ) : (
+          <p className="text-su-sm text-content-body">
+            Mensalidade atual no sistema: <strong>{brl(convite.mensalidadeAtualCentavos)}</strong>.
+          </p>
+        )}
         <p className="text-su-sm text-content-body">
-          Mensalidade atual no sistema: <strong>{brl(convite.mensalidadeAtualCentavos)}</strong>.
           Informe a base de {campanha.anoLetivo}; o reajuste de {String(campanha.reajustePct).replace('.', ',')}% é aplicado em cima dela.
         </p>
         <label className="block"><span className={labelCls}>Mensalidade-base (R$)</span>

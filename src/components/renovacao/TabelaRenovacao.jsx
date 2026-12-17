@@ -3,7 +3,7 @@ import { Search, Link2, Pencil, Users, UserX, Undo2 } from 'lucide-react';
 import {
   filtrarLinhas, contarPorGrupo, GRUPOS_FILTRO, contarPorSituacao, SITUACOES_FILTRO, abertoEmBR,
 } from '../../utils/renovacaoPainel';
-import { SITUACAO_CONVITE, podeAjustar } from '../../utils/renovacaoEnvio';
+import { SITUACAO_CONVITE, podeAjustar, conviteComValorDoAno } from '../../utils/renovacaoEnvio';
 import { STATUS } from '../../utils/renovacao';
 
 const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -199,7 +199,17 @@ export default function TabelaRenovacao({ linhas, selecionados, setSelecionados,
                   <p className="text-content-body">
                     {brl(l.mensalidadeAtual)} <span className="text-content-muted" aria-hidden="true">→</span> <strong className="text-content-strong">{brl(l.convite?.mensalidadeNovaCentavos ?? l.mensalidadeNova)}</strong>
                   </p>
-                  {l.convite && l.convite.mensalidadeBaseCentavos !== l.mensalidadeAtual ? (
+                  {l.pagamentoAtual && (
+                    <p className="text-su-xs text-content-muted">
+                      {anoLetivo - 1}: {l.pagamentoAtual.pagamentos === 1 ? '' : `${l.pagamentoAtual.pagamentos} × `}{brl(l.pagamentoAtual.valorPagamento)} ({l.pagamentoAtual.rotulo.toLowerCase()})
+                    </p>
+                  )}
+                  {conviteComValorDoAno(l) ? (
+                    <p className="text-su-xs font-semibold text-red-700">
+                      Convite com o valor do ano como mensalidade.{' '}
+                      {podeAjustar(l.convite) ? 'Corrija no lápis antes de a família responder.' : 'A família já respondeu: fale com a direção.'}
+                    </p>
+                  ) : l.convite && l.convite.mensalidadeBaseCentavos !== l.mensalidadeAtual ? (
                     <p className="text-su-xs text-content-muted">Base ajustada para {brl(l.convite.mensalidadeBaseCentavos)}</p>
                   ) : l.parcela12NoPrazo !== l.mensalidadeNova && (
                     <p className="text-su-xs text-content-muted">12x renovando no prazo: {brl(l.parcela12NoPrazo)}</p>

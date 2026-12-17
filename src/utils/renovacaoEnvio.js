@@ -61,6 +61,7 @@ export function montarConvite({ codigo, student, linha, campanha, por, agora = D
     mensalidadeAtualCentavos: linha.mensalidadeAtual,
     mensalidadeBaseCentavos: linha.mensalidadeAtual,
     mensalidadeNovaCentavos: linha.mensalidadeNova,
+    ...(linha.pagamentoAtual ? { pagamentoAtual: linha.pagamentoAtual } : {}),
     parcelasAntigas: linha.antigas,
     temPendencia: linha.pendencia.quantidade > 0,
     revisarValor: linha.revisarValor,
@@ -89,6 +90,15 @@ export function convitePorAluno(convites = []) {
 /** Valores e marcações só mudam antes de a família responder. */
 export const podeAjustar = (convite) => [STATUS.GERADA, STATUS.ENVIADA, STATUS.ABERTA].includes(convite?.status);
 
+/**
+ * Convite gerado antes da correção de 17/12/2026 com o valor do ano (à vista ou
+ * semestralidade) no lugar da mensalidade. `l` = linha do painel com o convite.
+ */
+export const conviteComValorDoAno = (l) => Boolean(
+  l?.pagamentoAtual && l.convite && !l.convite.pagamentoAtual &&
+  l.convite.mensalidadeBaseCentavos === l.pagamentoAtual.valorPagamento
+);
+
 /** Pode entrar na fila de envio (gerado, já enviado ou aberto, sem resposta). */
 export const podeEnviar = (convite) => [STATUS.GERADA, STATUS.ENVIADA, STATUS.ABERTA].includes(convite?.status);
 
@@ -103,12 +113,20 @@ export function patchEnvio(convite, { agora = Date.now(), por, canal = 'whatsapp
   };
 }
 
-/** Patch de nova mensalidade base (VIP, In Company, ajuste da secretaria). */
-export function patchMensalidadeBase(convite, baseReais, campanha, { agora = Date.now(), por } = {}) {
+/**
+ * Patch de nova mensalidade base (VIP, In Company, ajuste da secretaria).
+ * `linha` (opcional, do painel): se o aluno pagou o ano de uma vez, o convite
+ * passa a guardar a mensalidade equivalente e como foi pago — corrige convites
+ * gerados antes de 17/12/2026 com o valor do ano no lugar da mensalidade.
+ */
+export function patchMensalidadeBase(convite, baseReais, campanha, { agora = Date.now(), por, linha = null } = {}) {
   if (!podeAjustar(convite)) throw new Error('A família já respondeu: o valor não pode mais mudar.');
   const base = paraCentavos(baseReais);
   if (!(base > 0)) throw new Error('Informe um valor maior que zero.');
   return {
+    ...(linha?.pagamentoAtual
+      ? { pagamentoAtual: linha.pagamentoAtual, mensalidadeAtualCentavos: linha.mensalidadeAtual }
+      : {}),
     mensalidadeBaseCentavos: base,
     mensalidadeNovaCentavos: reajustar(base, campanha.reajustePct, campanha.arredondamento),
     revisarValor: false,

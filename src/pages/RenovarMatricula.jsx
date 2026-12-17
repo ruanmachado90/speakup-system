@@ -262,7 +262,13 @@ export default function RenovarMatricula() {
           {(convite.turmasAtuais?.length > 0 || convite.cursoAtual) && (
             <Linha rotulo="Turma atual">{convite.turmasAtuais?.length ? convite.turmasAtuais.join(' · ') : convite.cursoAtual}</Linha>
           )}
-          <Linha rotulo={`Mensalidade ${convite.anoLetivo - 1}`}>{brl(convite.mensalidadeAtualCentavos ?? convite.mensalidadeBaseCentavos)}</Linha>
+          {convite.pagamentoAtual ? (
+            <Linha rotulo={`${convite.anoLetivo - 1} (${convite.pagamentoAtual.rotulo.toLowerCase()})`}>
+              {convite.pagamentoAtual.pagamentos > 1 && `${convite.pagamentoAtual.pagamentos} × `}{brl(convite.pagamentoAtual.valorPagamento)}
+            </Linha>
+          ) : (
+            <Linha rotulo={`Mensalidade ${convite.anoLetivo - 1}`}>{brl(convite.mensalidadeAtualCentavos ?? convite.mensalidadeBaseCentavos)}</Linha>
+          )}
           <Linha rotulo={`Mensalidade ${convite.anoLetivo}`} forte>{brl(calculo.mensalidade)}</Linha>
         </dl>
         <p className="text-su-sm text-content-muted">Valor com o reajuste anual de {pct(campanha.reajustePct)}, previsto em contrato. Os descontos são aplicados sobre ele.</p>

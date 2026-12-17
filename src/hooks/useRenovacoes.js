@@ -97,7 +97,8 @@ export function useRenovacoes(ano) {
   );
 
   const ajustarBase = useCallback(
-    (codigo, valorReais, campanha, por) => alterar(codigo, (atual) => patchMensalidadeBase(atual, valorReais, campanha, { por })),
+    (codigo, valorReais, campanha, por, linha = null) =>
+      alterar(codigo, (atual) => patchMensalidadeBase(atual, valorReais, campanha, { por, linha })),
     [alterar]
   );
 

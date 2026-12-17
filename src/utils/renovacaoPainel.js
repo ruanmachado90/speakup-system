@@ -6,6 +6,7 @@
 import {
   paraCentavos, reajustar, calcularPlano, planoDaCampanha, contratoVaiAte, parcelasAntigasDoAno,
   pendencias, grupoDoCurso, precisaRevisarValor, telefoneDeEnvio, irmaosPorResponsavel,
+  pagamentoDoAnoInteiro,
 } from './renovacao';
 
 const idDoMembro = (m) => (m && typeof m === 'object' ? m.id : m);
@@ -38,7 +39,9 @@ export function montarLinhas({ students = [], payments = [], turmas = [], campan
 
   return ativos.map((s) => {
     const parcelas = parcelasPorAluno.get(s.id) || [];
-    const atual = paraCentavos(s.fee);
+    // Pagou o ano de uma vez: `fee` é o valor do ano, não a mensalidade.
+    const doAnoInteiro = pagamentoDoAnoInteiro(s, parcelas, campanha);
+    const atual = doAnoInteiro ? doAnoInteiro.mensalidade : paraCentavos(s.fee);
     const nova = reajustar(atual, campanha.reajustePct, campanha.arredondamento);
     const antigas = parcelasAntigasDoAno(parcelas, ano);
     const ate = contratoVaiAte(parcelas);
@@ -53,6 +56,10 @@ export function montarLinhas({ students = [], payments = [], turmas = [], campan
       turmas: turmasPorAluno.get(s.id) || [],
       mensalidadeAtual: atual,
       mensalidadeNova: nova,
+      // { pagamentos, valorPagamento, descontoPct, rotulo } de quem pagou o ano de uma vez
+      pagamentoAtual: doAnoInteiro
+        ? { pagamentos: doAnoInteiro.pagamentos, valorPagamento: doAnoInteiro.valorPagamento, descontoPct: doAnoInteiro.descontoPct, rotulo: doAnoInteiro.rotulo }
+        : null,
       // 12x com o desconto de renovação no prazo (o caso mais comum)
       parcela12NoPrazo: plano12 && pctNoPrazo
         ? calcularPlano({ mensalidadeCentavos: nova, plano: plano12, desconto: { id: 'renovacao_no_prazo', pct: pctNoPrazo } }).valorPagamento

@@ -140,8 +140,8 @@ export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, 
             : renovacoes.naoRenovaraSemConvite({ student: student(modal.l.id), linha: modal.l, campanha, motivo, observacao, por: uid }))} />
       )}
       {modal?.tipo === 'valor' && (
-        <AjustarValorModal nome={modal.l.nome} convite={modal.l.convite} campanha={campanha} onClose={fechar}
-          onConfirmar={(valor) => renovacoes.ajustarBase(modal.l.convite.codigo, valor, campanha, uid)} />
+        <AjustarValorModal nome={modal.l.nome} convite={modal.l.convite} linha={modal.l} campanha={campanha} onClose={fechar}
+          onConfirmar={(valor) => renovacoes.ajustarBase(modal.l.convite.codigo, valor, campanha, uid, modal.l)} />
       )}
       {modal?.tipo === 'marcarEnviados' && (
         <ConfirmarEnvioModal quantidade={prontos.length} onClose={fechar}

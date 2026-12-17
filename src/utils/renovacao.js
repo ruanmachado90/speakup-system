@@ -176,6 +176,50 @@ export function contratoVaiAte(parcelas = []) {
   return meses[meses.length - 1] || null;
 }
 
+// ── Quem pagou o ano de uma vez ────────────────────────────────────────────
+
+/**
+ * Aluno que pagou o ano de uma vez (à vista, 1 pagamento) ou em semestralidade
+ * (2 pagamentos) tem no cadastro `fee` = valor de CADA pagamento, não a
+ * mensalidade. Usar esse `fee` como mensalidade cobra o ano inteiro 12 vezes
+ * (bug de 17/12/2026: à vista de R$ 2.588 virou 12x de R$ 2.769).
+ *
+ * Devolve a mensalidade equivalente, SEM o desconto do plano (o da campanha
+ * para o mesmo nº de pagamentos): renovando no mesmo plano, a família paga o
+ * mesmo valor do ano anterior + o reajuste. Devolve null para quem paga mês a
+ * mês. Conservador de propósito: só vale com 1 ou 2 parcelas no cadastro, valor
+ * acima da faixa regular e no máximo esse nº de parcelas no ano atual — o resto
+ * continua como estava, com "revisar valor" para a secretaria.
+ *
+ * @param {object} student         { fee, installments }
+ * @param {Array}  parcelas        parcelas do aluno (payments)
+ * @param {object} campanha
+ * @returns {{ mensalidade, pagamentos, valorPagamento, descontoPct, rotulo } | null}
+ *          valores em centavos
+ */
+export function pagamentoDoAnoInteiro({ fee, installments }, parcelas = [], campanha) {
+  const n = Number(installments);
+  const valor = paraCentavos(fee);
+  const max = campanha?.faixaMensalidadeRegular?.max;
+  if (![1, 2].includes(n) || max == null || !(valor > paraCentavos(max))) return null;
+
+  const anoAtual = `${Number(campanha.anoLetivo) - 1}-`;
+  const doAno = parcelas.filter(
+    (p) => p.status !== 'cancelada' && p.origem !== 'renovacao' && diaDaParcela(p).startsWith(anoAtual)
+  );
+  if (doAno.length > n) return null; // paga em mais parcelas do que o cadastro diz: não arrisca
+
+  const plano = (campanha.planos || []).find((p) => p.meses?.length === n);
+  const descontoPct = Number(plano?.descontoPct) || 0;
+  return {
+    mensalidade: Math.round((valor * n) / 12 / (1 - descontoPct / 100)),
+    pagamentos: n,
+    valorPagamento: valor,
+    descontoPct,
+    rotulo: plano?.rotulo || (n === 1 ? 'À vista' : 'Semestralidade'),
+  };
+}
+
 // ── Pendência ──────────────────────────────────────────────────────────────
 
 /** Parcelas vencidas em aberto (o que deixa a renovação "aguardando regularização"). */

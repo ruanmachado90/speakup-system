@@ -248,7 +248,10 @@ export function validarCampanha(c) {
 
   const faixa = c.faixaMensalidadeRegular || {};
   if (faixa.min != null && faixa.max != null && Number(faixa.min) > Number(faixa.max)) erros.push('Na faixa de mensalidade regular, o mínimo passa do máximo.');
-  if (c.mensagemWhatsApp != null && !String(c.mensagemWhatsApp).includes('{links}')) erros.push('A mensagem do WhatsApp precisa conter {links}, onde entra o link de cada aluno.');
+  [['mensagemWhatsApp', 'do convite'], ['mensagemLembrete', 'do lembrete'], ['mensagemLembreteAbriu', 'do lembrete (abriu)']].forEach(([campo, nome]) => {
+    const t = c[campo];
+    if (t != null && String(t).trim() && !String(t).includes('{links}')) erros.push(`A mensagem ${nome} precisa conter {links}, onde entra o link de cada aluno.`);
+  });
   const zap = String(c.paginaFamilia?.whatsapp || '').replace(/\D/g, '');
   if (zap && ![10, 11, 12, 13].includes(zap.length)) erros.push('WhatsApp da secretaria: informe DDD e número, como (32) 99999-9999.');
   return erros;

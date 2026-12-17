@@ -4,7 +4,7 @@ import { Card } from '../ui/Card';
 import { Etiqueta } from './TabelaRenovacao';
 import { SITUACAO_CONVITE } from '../../utils/renovacaoEnvio';
 import {
-  variaveisDaCampanha, descontosDaCampanha, etapaAtual, partesDoTexto, textoParaCopiar, modeloConvite, progressoChecklist,
+  variaveisDaCampanha, descontosDaCampanha, etapaAtual, partesDoTexto, textoParaCopiar, modeloDaFila, progressoChecklist,
 } from '../../utils/renovacaoGuia';
 import {
   ETAPAS, CHECKLIST_PREPARACAO, PAPEIS, AVISO_PROFESSORES, SITUACOES, MENSAGENS, DUVIDAS, SIGNIFICADO_STATUS,
@@ -226,7 +226,7 @@ export default function ComoFunciona({ campanha, onMarcarItem, quem }) {
         sub={<>Os dados da campanha já vêm preenchidos. Complete os campos em azul, como <span className="rounded bg-blue-50 px-1 font-mono text-[0.85em] text-blue-800">{'{aluno}'}</span>, antes de enviar.</>}>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {MENSAGENS.map((m) => {
-            const texto = m.modelo === 'convite' ? modeloConvite(campanha) : m.texto;
+            const texto = m.modelo ? modeloDaFila(campanha, m.modelo) : m.texto;
             return (
               <Card key={m.id} padding="none">
                 <div className="flex items-center gap-2 border-b border-subtle px-4 py-2.5">

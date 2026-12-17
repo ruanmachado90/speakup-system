@@ -2,6 +2,7 @@ import {
   montarConvite, convitePorAluno, podeAjustar, podeEnviar, patchEnvio, patchMensalidadeBase,
   patchNaoRenovara, patchDesfazerNaoRenovara, patchIrmao, conviteNaoRenovara, urlWhatsApp, gruposDeEnvio,
   mensagemDoGrupo, linkDoConvite, csvConvites, idade, MENSAGEM_PADRAO,
+  modeloDoGrupo, textoDoModelo, prazoPorExtenso, MODELOS_MENSAGEM,
 } from '../utils/renovacaoEnvio';
 import { montarLinhas, validarCampanha, filtrarLinhas, resumoPainel } from '../utils/renovacaoPainel';
 import { STATUS, telefoneDeEnvio } from '../utils/renovacao';
@@ -160,6 +161,52 @@ describe('WhatsApp', () => {
   it('a configuração exige {links} na mensagem', () => {
     expect(validarCampanha(campanha)).toEqual([]);
     expect(validarCampanha({ ...campanha, mensagemWhatsApp: 'Olá' }).join()).toMatch(/\{links\}/);
+  });
+});
+
+describe('mensagens por situação (convite e lembretes)', () => {
+  const grupoCom = (extra) => ({ responsavel: 'Marina Ferreira Teste', itens: [{ convite: convite('al-01', extra) }] });
+
+  it('a fila indica o texto pela situação do convite', () => {
+    expect(modeloDoGrupo(grupoCom({}))).toBe('convite');
+    expect(modeloDoGrupo(grupoCom({ status: 'enviada', enviosQtd: 1 }))).toBe('lembrete');
+    expect(modeloDoGrupo(grupoCom({ status: 'aberta', enviosQtd: 1 }))).toBe('lembreteAbriu');
+    // irmãos: se um abriu, vale o lembrete de quem abriu
+    const irmaos = { responsavel: 'X', itens: [{ convite: convite('al-01', { status: 'enviada', enviosQtd: 1 }) }, { convite: convite('al-02', { status: 'aberta' }) }] };
+    expect(modeloDoGrupo(irmaos)).toBe('lembreteAbriu');
+  });
+
+  it('campanha antiga (sem os campos novos) usa os lembretes padrão; convite salvo é mantido', () => {
+    const antiga = { ...campanha, mensagemWhatsApp: 'Oi {links}', mensagemLembrete: undefined, mensagemLembreteAbriu: '  ' };
+    expect(textoDoModelo(antiga, 'convite')).toBe('Oi {links}');
+    expect(textoDoModelo(antiga, 'lembrete')).toBe(CAMPANHA_PADRAO_2027.mensagemLembrete);
+    expect(textoDoModelo(antiga, 'lembreteAbriu')).toBe(CAMPANHA_PADRAO_2027.mensagemLembreteAbriu);
+    MODELOS_MENSAGEM.forEach((m) => expect(CAMPANHA_PADRAO_2027[m.campo]).toContain('{links}'));
+  });
+
+  it('prazo por extenso: hoje, amanhã ou dia da semana', () => {
+    const h = new Date('2026-12-14T15:00:00Z');
+    expect(prazoPorExtenso('2026-12-14', h)).toBe('hoje (14/12)');
+    expect(prazoPorExtenso('2026-12-15', h)).toBe('amanhã (15/12)');
+    expect(prazoPorExtenso('2026-12-18', h)).toBe('sexta-feira, 18/12');
+    expect(prazoPorExtenso(null, h)).toBe('o fim da campanha');
+  });
+
+  it('lembrete preenche {dia_prazo} e {desconto}, sem emoji e sem campo sobrando', () => {
+    const msg = mensagemDoGrupo({ modelo: textoDoModelo(campanha, 'lembrete'), grupo: grupoCom({}), campanha, origem: 'https://g', hoje: new Date('2026-12-14T15:00:00Z') });
+    expect(msg).toContain('vai até amanhã (15/12)');
+    expect(msg).toContain('(3,5% na mensalidade em 12x)');
+    expect(msg).toContain('https://g/renovar/cod-al-01');
+    MODELOS_MENSAGEM.forEach((m) => {
+      const t = mensagemDoGrupo({ modelo: textoDoModelo(campanha, m.id), grupo: grupoCom({}), campanha, origem: 'https://g' });
+      expect(t).not.toMatch(/\{\w+\}/);
+      expect(t).not.toMatch(/\p{Extended_Pictographic}/u);
+    });
+  });
+
+  it('a configuração exige {links} também nos lembretes (vazio usa o padrão)', () => {
+    expect(validarCampanha({ ...campanha, mensagemLembrete: 'Oi' }).join()).toMatch(/lembrete precisa conter \{links\}/);
+    expect(validarCampanha({ ...campanha, mensagemLembreteAbriu: '' })).toEqual([]);
   });
 });
 

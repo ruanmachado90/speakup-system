@@ -75,10 +75,10 @@ export const ETAPAS = [
         quem: 'Secretaria (rotina diária)',
         tarefas: [
           'Conferir no painel quem respondeu, quem abriu e não respondeu e quem está aguardando regularização.',
-          '**3 dias depois do envio**, link não aberto: reenviar com a mensagem "Lembrete".',
+          '**3 dias depois do envio**: filtrar quem não respondeu, selecionar e clicar em **Enviar por WhatsApp**. A fila já escolhe o lembrete certo (não abriu ou abriu e não concluiu).',
           '**7 dias depois do envio**, aberto e não respondido: contato pessoal, por ligação ou mensagem individual.',
-          '**Uma semana antes de {fimBeneficio}**: lembrete geral do prazo do desconto.',
-          '**Três dias antes de {encerramento}**: lembrete final.',
+          '**Três dias antes de {encerramento}**: novo lembrete pela fila. O texto diz o dia da semana do prazo, ou "amanhã" na véspera.',
+          '**No dia {encerramento}**: mensagem "Último dia" para quem ainda não respondeu.',
           'Toda segunda-feira, mandar a cada professor a lista dos seus alunos ainda sem retorno.',
         ],
       },
@@ -199,51 +199,54 @@ export const SITUACOES = [
 ];
 
 /**
- * Mensagens prontas. `modelo: 'convite'` usa o texto salvo na configuração
- * da campanha (o mesmo da fila do WhatsApp).
+ * Mensagens prontas. `modelo` usa o texto salvo na configuração da campanha
+ * (o mesmo que a fila do WhatsApp escolhe pela situação do convite).
  */
 export const MENSAGENS = [
-  { id: 'convite', titulo: 'Convite', nota: 'O mesmo texto da fila do WhatsApp; edite na configuração da campanha.', modelo: 'convite' },
-  {
-    id: 'lembrete',
-    titulo: 'Lembrete (3 dias depois do envio)',
-    texto: [
-      'Olá, {responsavel}! Passando para lembrar que a renovação de matrícula de {aluno} para {ano} está aberta até {encerramento}. O link é este: {link}',
-      'Qualquer dúvida, estamos à disposição.',
-      'Equipe SpeakUp',
-    ].join('\n'),
-  },
-  {
-    id: 'prazo-desconto',
-    titulo: 'Prazo do desconto',
-    texto: [
-      'Olá, {responsavel}! O desconto de renovação de {aluno} vale para quem concluir até {fimBeneficio} e pagar a 1ª mensalidade até {pagamentoBeneficio}. Link: {link}',
-      'Equipe SpeakUp',
-    ].join('\n'),
-  },
+  { id: 'convite', titulo: 'Convite (1º envio)', nota: 'A fila do WhatsApp usa este texto no 1º envio. Edite na configuração da campanha.', modelo: 'convite' },
+  { id: 'lembrete', titulo: 'Lembrete: recebeu e não abriu', nota: 'A fila usa este texto para quem já recebeu o link e ainda não abriu. Edite na configuração.', modelo: 'lembrete' },
+  { id: 'lembrete-abriu', titulo: 'Lembrete: abriu e não concluiu', nota: 'A fila usa este texto para quem abriu o link e não respondeu. Edite na configuração.', modelo: 'lembreteAbriu' },
   {
     id: 'lembrete-final',
-    titulo: 'Lembrete final',
+    titulo: 'Último dia',
     texto: [
-      'Olá, {responsavel}! A renovação de matrícula para {ano} encerra em {encerramento}. Para garantir a vaga de {aluno}, basta concluir pelo link: {link}',
-      'Se preferir, podemos fazer junto com você aqui na escola.',
+      'Olá, {responsavel}! Hoje é o último dia para renovar a matrícula de {aluno} para {ano} com o desconto de renovação antecipada.',
+      '',
+      'Leva poucos minutos pelo link: {link}',
+      '',
+      'Se preferir, fazemos junto com você aqui na escola ou por telefone. É só responder esta mensagem.',
       'Equipe SpeakUp',
     ].join('\n'),
   },
   {
-    id: 'lembrete-pagamento',
-    titulo: 'Lembrete do 1º pagamento (início de janeiro)',
+    id: 'prazo-encerrado',
+    titulo: 'Prazo encerrado (quem não respondeu)',
     texto: [
-      'Olá, {responsavel}! A 1ª mensalidade de {ano} de {aluno} já está disponível. Para manter o desconto de renovação, o pagamento precisa ser feito até {pagamentoBeneficio}.',
-      'Qualquer dúvida, estamos à disposição.',
+      'Olá, {responsavel}! O prazo da renovação pelo link terminou em {encerramento}, e a matrícula de {aluno} para {ano} ainda não foi renovada.',
+      '',
+      'Ainda dá para renovar com a secretaria. Podemos contar com {aluno} no próximo ano? Responda esta mensagem que combinamos os detalhes.',
       'Equipe SpeakUp',
     ].join('\n'),
   },
   {
     id: 'pendencia',
-    titulo: 'Pendência',
+    titulo: 'Mensalidades em aberto',
     texto: [
-      'Olá, {responsavel}! Recebemos a renovação de {aluno} para {ano}. Para concluirmos e garantir o desconto de renovação, precisamos regularizar as mensalidades em aberto. Podemos conversar sobre a melhor forma?',
+      'Olá, {responsavel}! Recebemos a renovação de {aluno} para {ano}, obrigado!',
+      '',
+      'Para concluir a matrícula com o desconto de renovação, precisamos antes acertar as mensalidades de {anoAtual} que estão em aberto. Podemos conversar sobre a melhor forma de fazer isso?',
+      'Equipe SpeakUp',
+    ].join('\n'),
+  },
+  {
+    id: 'lembrete-pagamento',
+    titulo: '1º pagamento (início de janeiro)',
+    texto: [
+      'Olá, {responsavel}! A 1ª mensalidade de {ano} de {aluno} já está disponível.',
+      '',
+      'Para manter o desconto de renovação, o pagamento precisa ser feito até {pagamentoBeneficio}. Depois dessa data, o ano passa para o valor cheio.',
+      '',
+      'Qualquer dúvida, é só responder esta mensagem.',
       'Equipe SpeakUp',
     ].join('\n'),
   },
@@ -269,7 +272,7 @@ export const DUVIDAS = [
  */
 export const SIGNIFICADO_STATUS = {
   gerada: ['Convite criado, ainda não enviado.', 'Enviar pela fila do WhatsApp.'],
-  enviada: ['Mensagem enviada ao responsável.', 'Aguardar; lembrete 3 dias depois.'],
+  enviada: ['Mensagem enviada ao responsável.', 'Aguardar; lembrete pela fila 3 dias depois.'],
   aberta: ['O responsável abriu o link e não concluiu.', 'Contato pessoal 7 dias depois do envio.'],
   respondida: ['O responsável escolheu o plano e assinou o contrato.', 'Efetivar.'],
   aguardando_regularizacao: ['Vaga garantida, mas há parcelas vencidas.', 'Negociar, dar baixa e efetivar.'],

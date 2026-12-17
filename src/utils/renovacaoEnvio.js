@@ -17,6 +17,34 @@ export const linkDoConvite = (origem, codigo) => `${origem}${CAMINHO_LINK}/${cod
 // Campanhas criadas antes do campo existir usam o texto padrão
 export const MENSAGEM_PADRAO = CAMPANHA_PADRAO_2027.mensagemWhatsApp;
 
+/**
+ * Os três textos do WhatsApp, cada um num campo da campanha. A fila escolhe
+ * pelo convite (modeloDoGrupo) e a secretaria pode trocar na hora.
+ */
+export const MODELOS_MENSAGEM = [
+  { id: 'convite', campo: 'mensagemWhatsApp', rotulo: 'Convite', ajuda: '1º envio' },
+  { id: 'lembrete', campo: 'mensagemLembrete', rotulo: 'Lembrete', ajuda: 'recebeu e não abriu o link' },
+  { id: 'lembreteAbriu', campo: 'mensagemLembreteAbriu', rotulo: 'Lembrete (abriu)', ajuda: 'abriu o link e não concluiu' },
+];
+
+/** Texto de um modelo na campanha; vazio ou ausente usa o padrão. */
+export function textoDoModelo(campanha, id) {
+  const { campo } = MODELOS_MENSAGEM.find((m) => m.id === id) || MODELOS_MENSAGEM[0];
+  const salvo = campanha?.[campo];
+  return salvo && String(salvo).trim() ? salvo : CAMPANHA_PADRAO_2027[campo];
+}
+
+/**
+ * Modelo indicado para a família: se algum filho abriu o link sem concluir,
+ * "lembreteAbriu"; se algum já recebeu antes, "lembrete"; senão, "convite".
+ */
+export function modeloDoGrupo(grupo) {
+  const convites = (grupo?.itens || []).map((i) => i.convite);
+  if (convites.some((c) => c.status === STATUS.ABERTA)) return 'lembreteAbriu';
+  if (convites.some((c) => (c.enviosQtd || 0) > 0 || c.status === STATUS.ENVIADA)) return 'lembrete';
+  return 'convite';
+}
+
 /** Rótulo e tom de cada situação do convite (tela e planilha). */
 export const SITUACAO_CONVITE = {
   [STATUS.GERADA]: ['Gerado, não enviado', 'neutro'],
@@ -31,6 +59,26 @@ export const SITUACAO_CONVITE = {
 };
 
 const dataBR = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+const DIAS_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const isoDoDia = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+
+/**
+ * Prazo dito como gente fala: "hoje (17/12)", "amanhã (18/12)" ou
+ * "sexta-feira, 19/12". `hoje` é o dia de Brasília.
+ */
+export function prazoPorExtenso(iso, hoje = new Date()) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return 'o fim da campanha';
+  const curto = `${m[3]}/${m[2]}`;
+  const dHoje = isoDoDia(hoje);
+  const amanha = isoDoDia(new Date(new Date(`${dHoje}T12:00:00Z`).getTime() + 864e5));
+  if (iso === dHoje) return `hoje (${curto})`;
+  if (iso === amanha) return `amanhã (${curto})`;
+  const semana = DIAS_SEMANA[new Date(`${iso}T12:00:00Z`).getUTCDay()];
+  return `${semana}, ${curto}`;
+}
+
+const pct = (v) => `${String(v ?? 0).replace('.', ',')}%`;
 const primeiroNome = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 
 /** Idade completa na data `hoje`; null sem data de nascimento legível. */
@@ -219,7 +267,7 @@ export function gruposDeEnvio(itens = []) {
 }
 
 /** Texto da mensagem de um grupo (um link por aluno). */
-export function mensagemDoGrupo({ modelo, grupo, campanha, origem }) {
+export function mensagemDoGrupo({ modelo, grupo, campanha, origem, hoje = new Date() }) {
   const nomes = grupo.itens.map((i) => primeiroNome(i.convite.alunoNome));
   const alunos = nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0];
   const links = grupo.itens.length > 1
@@ -230,6 +278,8 @@ export function mensagemDoGrupo({ modelo, grupo, campanha, origem }) {
     .replaceAll('{alunos}', alunos)
     .replaceAll('{ano}', String(campanha.anoLetivo))
     .replaceAll('{prazo}', dataBR(campanha.encerramento) || 'o fim da campanha')
+    .replaceAll('{dia_prazo}', prazoPorExtenso(campanha.encerramento, hoje))
+    .replaceAll('{desconto}', pct(campanha.descontoRenovacaoNoPrazo?.pct))
     .replaceAll('{links}', links);
 }
 

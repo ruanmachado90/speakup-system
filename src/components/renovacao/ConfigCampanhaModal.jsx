@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { ModalShell } from '../students/MatriculaModals';
 import { validarCampanha } from '../../utils/renovacaoPainel';
-import { MENSAGEM_PADRAO } from '../../utils/renovacaoEnvio';
+import { MODELOS_MENSAGEM, textoDoModelo } from '../../utils/renovacaoEnvio';
+import { CAMPANHA_PADRAO_2027 } from '../../config/renovacao';
 import { PAGINA_FAMILIA_PADRAO } from '../../config/renovacao';
 
 const FORMAS = ['PIX', 'Boleto', 'Dinheiro', 'Cartão de crédito'];
@@ -144,12 +145,25 @@ export default function ConfigCampanhaModal({ campanha, onSalvar, onClose }) {
         </div>
 
         <div className={secaoCls}>
-          <p className={tituloCls}>Mensagem do WhatsApp</p>
+          <p className={tituloCls}>Mensagens do WhatsApp</p>
           <p className="text-su-xs text-content-muted">
-            Campos trocados no envio: {'{responsavel}'} (primeiro nome), {'{alunos}'}, {'{ano}'}, {'{prazo}'} (encerramento) e {'{links}'} (obrigatório).
+            A fila de envio escolhe o texto pela situação de cada família. Campos trocados no envio: {'{responsavel}'} (primeiro nome),
+            {' '}{'{alunos}'}, {'{ano}'}, {'{prazo}'} (encerramento, 15/12/2026), {'{dia_prazo}'} (&quot;amanhã (15/12)&quot;, &quot;sexta-feira, 19/12&quot;),
+            {' '}{'{desconto}'} (desconto da renovação no prazo) e {'{links}'} (obrigatório).
           </p>
-          <textarea rows={8} className={`${inputCls} font-mono text-su-xs`} aria-label="Mensagem do WhatsApp"
-            value={c.mensagemWhatsApp ?? MENSAGEM_PADRAO} onChange={(e) => set({ mensagemWhatsApp: e.target.value })} />
+          {MODELOS_MENSAGEM.map((m) => (
+            <div key={m.id} className="space-y-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className={labelCls}>{m.rotulo} <span className="font-normal text-content-muted">({m.ajuda})</span></span>
+                {textoDoModelo(c, m.id) !== CAMPANHA_PADRAO_2027[m.campo] && (
+                  <button type="button" onClick={() => set({ [m.campo]: CAMPANHA_PADRAO_2027[m.campo] })}
+                    className="text-su-xs font-semibold text-accent underline underline-offset-2">Usar o texto sugerido</button>
+                )}
+              </div>
+              <textarea rows={8} className={`${inputCls} font-mono text-su-xs`} aria-label={`Mensagem do WhatsApp: ${m.rotulo}`}
+                value={c[m.campo] ?? textoDoModelo(c, m.id)} onChange={(e) => set({ [m.campo]: e.target.value })} />
+            </div>
+          ))}
         </div>
 
         <div className={secaoCls}>

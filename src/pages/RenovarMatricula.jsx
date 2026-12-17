@@ -262,16 +262,14 @@ export default function RenovarMatricula() {
           {(convite.turmasAtuais?.length > 0 || convite.cursoAtual) && (
             <Linha rotulo="Turma atual">{convite.turmasAtuais?.length ? convite.turmasAtuais.join(' · ') : convite.cursoAtual}</Linha>
           )}
-          {convite.pagamentoAtual ? (
-            <Linha rotulo={`${convite.anoLetivo - 1} (${convite.pagamentoAtual.rotulo.toLowerCase()})`}>
-              {convite.pagamentoAtual.pagamentos > 1 && `${convite.pagamentoAtual.pagamentos} × `}{brl(convite.pagamentoAtual.valorPagamento)}
-            </Linha>
-          ) : (
-            <Linha rotulo={`Mensalidade ${convite.anoLetivo - 1}`}>{brl(convite.mensalidadeAtualCentavos ?? convite.mensalidadeBaseCentavos)}</Linha>
-          )}
+          {/* Sem o valor do ano anterior (17/12/2026): com a mudança de nível, a
+              comparação direta confundia as famílias. */}
           <Linha rotulo={`Mensalidade ${convite.anoLetivo}`} forte>{brl(calculo.mensalidade)}</Linha>
         </dl>
-        <p className="text-su-sm text-content-muted">Valor com o reajuste anual de {pct(campanha.reajustePct)}, previsto em contrato. Os descontos são aplicados sobre ele.</p>
+        <p className="text-su-sm text-content-muted">
+          O valor de {convite.anoLetivo} considera o reajuste anual previsto em contrato e a mudança de nível do aluno,
+          que avança para uma nova etapa do curso, com novos conteúdos e objetivos. Os descontos são aplicados sobre ele.
+        </p>
         {convite.temPendencia && (
           <Aviso>
             Há mensalidades de {convite.anoLetivo - 1} em aberto. Você pode garantir a vaga agora

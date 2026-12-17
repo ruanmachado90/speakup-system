@@ -251,7 +251,7 @@ export const MENSAGENS = [
 
 /** Respostas para dúvidas frequentes (accordion com "Copiar"). */
 export const DUVIDAS = [
-  { pergunta: 'Por que a mensalidade aumentou?', resposta: 'A mensalidade de {ano} tem o reajuste anual de {reajuste}, previsto em contrato.' },
+  { pergunta: 'Por que a mensalidade aumentou?', resposta: 'A mensalidade de {ano} considera o reajuste anual previsto em contrato e a mudança de nível do aluno, que avança para uma nova etapa do curso, com novos conteúdos e objetivos.' },
   { pergunta: 'Quais são os descontos?', resposta: '{beneficios}' },
   { pergunta: 'Quais são os planos?', resposta: 'Os planos disponíveis são: {planos}.' },
   { pergunta: 'Posso escolher outro dia de vencimento?', resposta: 'Sim. Os dias disponíveis são {diasVencimento}.' },

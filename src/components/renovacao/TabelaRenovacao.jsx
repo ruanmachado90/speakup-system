@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Search, Link2, Pencil, Users, UserX, Undo2, RefreshCw, MessageCircle } from 'lucide-react';
 import {
-  filtrarLinhas, contarPorGrupo, GRUPOS_FILTRO, contarPorSituacao, SITUACOES_FILTRO, abertoEmBR,
+  filtrarLinhas, contarPorGrupo, GRUPOS_FILTRO, contarPorSituacao, SITUACOES_FILTRO, abertoEmBR, precisaRevisar,
 } from '../../utils/renovacaoPainel';
 import { SITUACAO_CONVITE, podeAjustar, conviteComValorDoAno } from '../../utils/renovacaoEnvio';
 import { STATUS } from '../../utils/renovacao';
@@ -243,7 +243,7 @@ export default function TabelaRenovacao({ linhas, selecionados, setSelecionados,
                         {l.antigas.bloqueiam} parcela(s) de {anoLetivo} já paga(s)
                       </Etiqueta>
                     )}
-                    {(l.convite ? l.convite.revisarValor : l.revisarValor) && (
+                    {precisaRevisar(l) && (
                       <Etiqueta tom="aviso" title="Confira o valor (lápis na coluna Convite) antes de enviar">Revisar valor</Etiqueta>
                     )}
                     {l.irmaos.length > 0 && <Etiqueta tom="neutro" title={`Irmão(s): ${l.irmaos.join(', ')}`}>Irmão: {l.irmaos.map((n) => n.split(' ')[0]).join(', ')}</Etiqueta>}

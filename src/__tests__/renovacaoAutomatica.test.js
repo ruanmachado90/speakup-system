@@ -3,7 +3,7 @@ import {
   patchRenovacaoAutomatica, conviteAutomatico, patchDesfazerAutomatica, mensagemRenovacaoAutomatica, CANAL_AUTOMATICA,
 } from '../utils/renovacaoAutomatica';
 import { montarConvite } from '../utils/renovacaoEnvio';
-import { pagamentoHabitual } from '../utils/renovacaoPainel';
+import { pagamentoHabitual, precisaRevisar, resumoPainel, filtrarLinhas, contarPorSituacao } from '../utils/renovacaoPainel';
 import { STATUS, descontoAplicavel, opcoesDePlano } from '../utils/renovacao';
 import { CAMPANHA_PADRAO_2027 } from '../config/renovacao';
 
@@ -144,5 +144,28 @@ describe('mensagem para a família', () => {
     expect(m).toContain('Olá, Paula!');
     expect(m).toContain('(pagamento único)');
     expect(m).not.toContain('pagar a 1ª parcela');
+  });
+});
+
+describe('painel: revisar valor e renovação automática', () => {
+  const l = (convite, revisarValor = true) => ({ ...linha({ revisarValor }), convite });
+
+  it('com convite vale a marca do convite (some quando a secretaria ajusta)', () => {
+    expect(precisaRevisar(l(null))).toBe(true);
+    expect(precisaRevisar(l({ status: STATUS.GERADA, revisarValor: true }))).toBe(true);
+    expect(precisaRevisar(l({ status: STATUS.GERADA, revisarValor: false }))).toBe(false);
+    expect(precisaRevisar(l({ status: STATUS.NAO_RENOVARA, revisarValor: true }))).toBe(false);
+  });
+
+  it('card, filtro e chip contam a renovação automática', () => {
+    const linhas = [
+      l({ status: STATUS.RESPONDIDA, revisarValor: false, resposta: { canal: CANAL_AUTOMATICA } }),
+      l({ status: STATUS.RESPONDIDA, revisarValor: false, resposta: { canal: 'link' } }),
+      l({ status: STATUS.GERADA, revisarValor: false }),
+    ];
+    const r = resumoPainel(linhas);
+    expect(r).toMatchObject({ responderam: 2, automaticas: 1, revisarValor: 0 });
+    expect(filtrarLinhas(linhas, { situacao: 'automatica' })).toHaveLength(1);
+    expect(contarPorSituacao(linhas)).toMatchObject({ respondeu: 2, automatica: 1, todas: 3 });
   });
 });

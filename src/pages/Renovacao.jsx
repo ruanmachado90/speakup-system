@@ -213,7 +213,7 @@ export default function Renovacao() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
         <KPI label="Alunos ativos" value={resumo.ativos} format="number" accent="blue" sub={`${resumo.kidsTeens} em Kids e Teens`} />
         <KPI label="Convites enviados" value={resumo.convitesEnviados} format="number"
           sub={`${resumo.convitesGerados} gerado(s)${resumo.naoRenovam ? ` · ${resumo.naoRenovam} não renova(m)` : ''}`} />
@@ -223,6 +223,10 @@ export default function Renovacao() {
           sub={`de ${resumo.convitesGerados} convite(s)${resumo.abriramSemResponder ? ` · ${resumo.abriramSemResponder} abriram sem responder` : ''}`}
           actionLabel="Ver quem respondeu"
           onClick={() => { setSituacao('respondeu'); tabelaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
+        <KPI label="Renovação automática" value={resumo.automaticas} format="number" accent={resumo.automaticas ? 'green' : undefined}
+          sub={`de ${resumo.responderam} renovação(ões) confirmada(s)`}
+          actionLabel="Ver renovações automáticas"
+          onClick={() => { setSituacao('automatica'); tabelaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
         <KPI label="Com parcela vencida" value={resumo.comPendencia} format="number" accent={resumo.comPendencia ? 'red' : undefined} />
         <KPI label="Revisar valor" value={resumo.revisarValor} format="number" accent={resumo.revisarValor ? 'yellow' : undefined} />
       </div>

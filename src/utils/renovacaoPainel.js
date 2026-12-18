@@ -123,6 +123,7 @@ export function situacaoResposta(convite) {
 export const SITUACOES_FILTRO = [
   { id: 'todas', rotulo: 'Todas' },
   { id: 'respondeu', rotulo: 'Responderam' },
+  { id: 'automatica', rotulo: 'Renovação automática' },
   { id: 'abriu', rotulo: 'Abriram, sem resposta' },
   { id: 'enviado', rotulo: 'Enviado, não abriram' },
   { id: 'nao_enviado', rotulo: 'Gerado, não enviado' },
@@ -134,7 +135,8 @@ export const SITUACOES_FILTRO = [
 /** Contagem por situação de resposta (para os chips). */
 export const contarPorSituacao = (linhas) => linhas.reduce((acc, l) => {
   const s = situacaoResposta(l.convite);
-  return { ...acc, [s]: (acc[s] || 0) + 1, todas: (acc.todas || 0) + 1 };
+  const extra = ehRenovacaoAutomatica(l) ? { automatica: (acc.automatica || 0) + 1 } : {};
+  return { ...acc, ...extra, [s]: (acc[s] || 0) + 1, todas: (acc.todas || 0) + 1 };
 }, {});
 
 /** ms de um horário do Firestore (Timestamp, {seconds}) ou número. */
@@ -167,6 +169,19 @@ export function resumoResposta(convite, campanha) {
   };
 }
 
+/** Renovação confirmada pela secretaria sem a família responder o link. */
+export const ehRenovacaoAutomatica = (l) => l.convite?.resposta?.canal === 'automatica';
+
+const SEM_REVISAO = ['nao_renovara', 'cancelada', 'expirada'];
+
+/**
+ * Ainda falta conferir o valor? Com convite, vale o do convite (a secretaria
+ * ajusta no lápis e a marca some); sem convite, o cálculo do cadastro.
+ */
+export const precisaRevisar = (l) => (l.convite
+  ? Boolean(l.convite.revisarValor) && !SEM_REVISAO.includes(l.convite.status)
+  : Boolean(l.revisarValor));
+
 /** Dia (dd/mm/aaaa) em que a família abriu o link, se abriu. */
 export const abertoEmBR = (convite) => diaBR(emMs(convite?.abertaEm));
 
@@ -178,9 +193,10 @@ export function filtrarLinhas(linhas, f = {}) {
   const termos = normalizar(f.busca).split(/\s+/).filter(Boolean);
   return linhas.filter((l) => {
     if (f.grupo && f.grupo !== 'todos' && l.grupo !== f.grupo) return false;
-    if (f.situacao && f.situacao !== 'todas' && situacaoResposta(l.convite) !== f.situacao) return false;
+    if (f.situacao === 'automatica') { if (!ehRenovacaoAutomatica(l)) return false; }
+    else if (f.situacao && f.situacao !== 'todas' && situacaoResposta(l.convite) !== f.situacao) return false;
     if (f.soPendencia && !l.pendencia.quantidade) return false;
-    if (f.soRevisar && !l.revisarValor) return false;
+    if (f.soRevisar && !precisaRevisar(l)) return false;
     if (f.soContrato && !l.contratoInvadeAno) return false;
     if (f.soSelecionados && !f.selecionados?.has(l.id)) return false;
     if (f.soSemConvite && l.convite) return false;
@@ -206,7 +222,7 @@ export function resumoPainel(linhas, selecionados = new Set()) {
     selecionados: sel.length,
     contratoInvadeAno: linhas.filter((l) => l.contratoInvadeAno).length,
     comPendencia: linhas.filter((l) => l.pendencia.quantidade).length,
-    revisarValor: linhas.filter((l) => l.revisarValor).length,
+    revisarValor: linhas.filter(precisaRevisar).length,
     // receita do ano no valor cheio (12 × nova) dos selecionados, antes de descontos
     receitaCheiaSelecionados: sel.reduce((s, l) => s + (l.convite?.mensalidadeNovaCentavos ?? l.mensalidadeNova) * 12, 0),
     // convites (etapa 3): `l.convite` vem da página; sem ele, tudo zero
@@ -215,6 +231,7 @@ export function resumoPainel(linhas, selecionados = new Set()) {
     naoRenovam: linhas.filter((l) => l.convite?.status === 'nao_renovara').length,
     // respostas das famílias (pedido da secretaria, 21/11)
     responderam: linhas.filter((l) => situacaoResposta(l.convite) === 'respondeu').length,
+    automaticas: linhas.filter(ehRenovacaoAutomatica).length,
     abriramSemResponder: linhas.filter((l) => situacaoResposta(l.convite) === 'abriu').length,
     enviadosSemAbrir: linhas.filter((l) => situacaoResposta(l.convite) === 'enviado').length,
   };

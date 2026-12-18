@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { UserX, BadgeDollarSign, CheckCheck } from 'lucide-react';
+import { UserX, BadgeDollarSign, CheckCheck, Percent } from 'lucide-react';
 import { ModalShell } from '../students/MatriculaModals';
 import { MOTIVOS_CANCELAMENTO } from '../../utils/matricula';
-import { paraCentavos, reajustar } from '../../utils/renovacao';
+import { paraCentavos, reajustar, descontosExtras } from '../../utils/renovacao';
 
 const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const inputCls = 'w-full border border-strong bg-surface-card rounded-su-sm px-3 py-2 text-su-sm text-content-body focus:outline-none focus-visible:shadow-ring-accent';
@@ -131,6 +131,39 @@ export function AjustarValorModal({ nome, convite, linha = null, campanha, onCon
           Mensalidade {campanha.anoLetivo}: <strong className="text-content-strong">{nova ? brl(nova) : '—'}</strong>
         </p>
         <Rodape erro={erro} salvando={salvando} rotulo="Salvar valor" onClose={onClose} />
+      </form>
+    </ModalShell>
+  );
+}
+
+/**
+ * Desconto especial (% livre + motivo interno). Não soma com bolsa, irmão nem
+ * renovação no prazo: na hora de calcular, vale o maior. 0% tira o desconto.
+ */
+export function DescontoEspecialModal({ nome, convite, motivoAtual = '', campanha, onConfirmar, onClose }) {
+  const [pct, setPct] = useState(() => String(convite.descontoEspecialPct || '').replace('.', ','));
+  const [motivo, setMotivo] = useState(motivoAtual);
+  const { erro, salvando, enviar } = useEnvio(onConfirmar, onClose);
+  const outros = [
+    ...descontosExtras({ bolsaPct: convite.bolsaPct }),
+    ...(convite.descontoIrmao && campanha.descontoIrmao?.pct ? [{ nome: 'Desconto de irmão', pct: campanha.descontoIrmao.pct }] : []),
+    ...(campanha.descontoRenovacaoNoPrazo?.pct ? [{ nome: 'Renovação no prazo (12x)', pct: campanha.descontoRenovacaoNoPrazo.pct }] : []),
+  ];
+  const fmt = (v) => `${String(v).replace('.', ',')}%`;
+
+  return (
+    <ModalShell icon={<Percent size={18} />} iconBg="bg-accent" title="Desconto especial" subtitle={nome} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); enviar({ pct: pct || 0, motivo }); }} className="p-5 space-y-4" noValidate>
+        <p className="text-su-sm text-content-body">
+          O desconto <strong>não soma</strong> com os outros: na renovação vale o maior entre os que se aplicam.
+          {outros.length > 0 && <> Este aluno já tem: {outros.map((d) => `${d.nome} (${fmt(d.pct)})`).join(', ')}.</>}
+        </p>
+        <label className="block"><span className={labelCls}>Desconto (%)</span>
+          <input type="text" inputMode="decimal" className={inputCls} value={pct} onChange={(e) => setPct(e.target.value)} placeholder="Ex.: 15" autoFocus /></label>
+        <label className="block"><span className={labelCls}>Motivo (uso interno, a família não vê)</span>
+          <input type="text" className={inputCls} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: negociação, funcionário, parceria" /></label>
+        <p className="text-su-xs text-content-muted">Para tirar o desconto, deixe 0.</p>
+        <Rodape erro={erro} salvando={salvando} rotulo="Salvar desconto" onClose={onClose} />
       </form>
     </ModalShell>
   );

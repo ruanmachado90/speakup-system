@@ -49,7 +49,7 @@ export const diaEmBrasilia = (ms) =>
  *                                  do encerramento (decisão do Ruan, 17/12/2026)
  * @returns {{ id, nome, pct, condicao? } | null}
  */
-export function descontoAplicavel({ campanha, planoId, respondidaEm, irmao = false, noPrazoGarantido = false }) {
+export function descontoAplicavel({ campanha, planoId, respondidaEm, irmao = false, noPrazoGarantido = false, extras = [] }) {
   const plano = planoDaCampanha(campanha, planoId);
   const candidatos = [];
 
@@ -81,6 +81,9 @@ export function descontoAplicavel({ campanha, planoId, respondidaEm, irmao = fal
     candidatos.push({ id: 'irmao', nome: 'Desconto de irmão', pct: campanha.descontoIrmao.pct });
   }
 
+  // Bolsa de estudos e desconto especial da secretaria (descontosExtras).
+  extras.filter((d) => d?.pct > 0).forEach((d) => candidatos.push({ id: d.id, nome: d.nome, pct: Math.min(100, d.pct) }));
+
   return candidatos.reduce((melhor, c) => (!melhor || c.pct > melhor.pct ? c : melhor), null);
 }
 
@@ -88,6 +91,19 @@ export function planoDaCampanha(campanha, planoId) {
   const plano = (campanha?.planos || []).find((p) => p.id === planoId);
   if (!plano) throw new Error(`Plano "${planoId}" não existe na campanha.`);
   return plano;
+}
+
+/**
+ * Descontos do aluno que não vêm da campanha (18/12/2026): bolsa de estudos
+ * (% do cadastro) e desconto especial que a secretaria aplica no convite.
+ * Entram como candidatos em descontoAplicavel: NENHUM acumula, vale o maior.
+ * `fonte` = convite (ou linha do painel, antes de haver convite).
+ */
+export function descontosExtras(fonte) {
+  return [
+    { id: 'bolsa', nome: 'Bolsa de estudos', pct: Number(fonte?.bolsaPct) || 0 },
+    { id: 'especial', nome: 'Desconto especial', pct: Number(fonte?.descontoEspecialPct) || 0 },
+  ].filter((d) => d.pct > 0);
 }
 
 // ── Valores de um plano ────────────────────────────────────────────────────
@@ -115,12 +131,12 @@ export function calcularPlano({ mensalidadeCentavos, plano, desconto = null }) {
 }
 
 /** Os planos da campanha já calculados para um aluno (o que a página mostra). */
-export function opcoesDePlano({ campanha, mensalidadeBaseCentavos, respondidaEm, irmao = false, noPrazoGarantido = false }) {
+export function opcoesDePlano({ campanha, mensalidadeBaseCentavos, respondidaEm, irmao = false, noPrazoGarantido = false, extras = [] }) {
   const mensalidade = reajustar(mensalidadeBaseCentavos, campanha.reajustePct, campanha.arredondamento);
   const opcoes = campanha.planos.map((plano) => calcularPlano({
     mensalidadeCentavos: mensalidade,
     plano,
-    desconto: descontoAplicavel({ campanha, planoId: plano.id, respondidaEm, irmao, noPrazoGarantido }),
+    desconto: descontoAplicavel({ campanha, planoId: plano.id, respondidaEm, irmao, noPrazoGarantido, extras }),
   }));
   const cheio = mensalidade * 12;
   return { mensalidade, opcoes: opcoes.map((o) => ({ ...o, economia: cheio - o.total })) };
@@ -265,18 +281,41 @@ export function telefoneDeEnvio(student) {
 }
 
 /**
- * Irmãos = mesmo CPF de responsável. Devolve { [studentId]: [ids dos irmãos] }
- * só para quem tem irmão. É uma DICA na tela: o desconto é a secretaria quem marca.
+ * Irmãos = mesmo responsável, reconhecido pelo CPF, pelo telefone OU pelo nome
+ * completo do responsável (18/12/2026; antes só CPF, e muito cadastro não tem
+ * o CPF do responsável). Só conta quem TEM responsável cadastrado: dois adultos
+ * com o mesmo telefone (casal) não viram irmãos. Grupos se juntam em cadeia
+ * (A~B pelo CPF, B~C pelo telefone → A, B e C). Devolve { [studentId]: [ids] }
+ * só para quem tem irmão.
  */
 export function irmaosPorResponsavel(students = []) {
-  const porCpf = new Map();
-  students.forEach((s) => {
+  const pai = new Map();
+  const raiz = (id) => { let r = id; while (pai.get(r) !== r) r = pai.get(r); pai.set(id, r); return r; };
+  const unir = (a, b) => { const ra = raiz(a); const rb = raiz(b); if (ra !== rb) pai.set(rb, ra); };
+
+  const comResponsavel = students.filter((s) => String(s.responsibleName || '').trim() || soDigitos(s.responsibleCpf).length === 11);
+  comResponsavel.forEach((s) => pai.set(s.id, s.id));
+
+  const primeiroPorChave = new Map();
+  const ligar = (chave, id) => {
+    if (!chave) return;
+    if (primeiroPorChave.has(chave)) unir(primeiroPorChave.get(chave), id);
+    else primeiroPorChave.set(chave, id);
+  };
+  comResponsavel.forEach((s) => {
     const cpf = soDigitos(s.responsibleCpf);
-    if (cpf.length !== 11) return;
-    porCpf.set(cpf, [...(porCpf.get(cpf) || []), s.id]);
+    if (cpf.length === 11) ligar(`cpf:${cpf}`, s.id);
+    // últimos 8 dígitos: o mesmo número com e sem DDD/55/9 extra
+    const tel = soDigitos(s.responsibleContact);
+    if (tel.length >= 10) ligar(`tel:${tel.slice(-8)}`, s.id);
+    const nome = normalizar(s.responsibleName).replace(/\s+/g, ' ');
+    if (nome.split(' ').length >= 2) ligar(`nome:${nome}`, s.id);
   });
+
+  const grupos = new Map();
+  comResponsavel.forEach((s) => { const r = raiz(s.id); grupos.set(r, [...(grupos.get(r) || []), s.id]); });
   const resultado = {};
-  porCpf.forEach((ids) => {
+  grupos.forEach((ids) => {
     if (ids.length < 2) return;
     ids.forEach((id) => { resultado[id] = ids.filter((x) => x !== id); });
   });

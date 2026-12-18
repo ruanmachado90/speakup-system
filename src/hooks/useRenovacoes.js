@@ -5,7 +5,7 @@ import { APP_ID } from '../utils/constants';
 import { gerarCodigo } from '../utils/renovacao';
 import {
   montarConvite, conviteNaoRenovara, convitePorAluno, patchEnvio, patchMensalidadeBase,
-  patchNaoRenovara, patchDesfazerNaoRenovara, patchIrmao,
+  patchNaoRenovara, patchDesfazerNaoRenovara, patchIrmao, patchIrmaoAutomatico, patchDescontoEspecial,
 } from '../utils/renovacaoEnvio';
 import { conviteAutomatico, patchRenovacaoAutomatica, patchDesfazerAutomatica } from '../utils/renovacaoAutomatica';
 
@@ -14,6 +14,8 @@ const refConvite = (codigo) => doc(col('renovacoes'), codigo);
 // Anotações internas (motivo de "não renovará"): só a equipe lê; o convite
 // em si será público para quem tiver o link (etapa 4).
 const refNota = (codigo) => doc(col('renovacoes-notas'), codigo);
+// Motivo do desconto especial (interno), separado do motivo de "não renovará".
+const refNotaDesconto = (codigo) => doc(col('renovacoes-notas'), `${codigo}-desconto`);
 const LOTE = 400; // writeBatch aceita 500 operações; folga de segurança
 
 /** Escuta uma coleção do ano em tempo real; undefined enquanto carrega. */
@@ -75,7 +77,7 @@ export function useRenovacoes(ano) {
   const alterar = useCallback((codigo, montarPatch) => runTransaction(db, async (tx) => {
     const snap = await tx.get(refConvite(codigo));
     if (!snap.exists()) throw new Error('Convite não encontrado.');
-    const { entradaHistorico, nota, apagar = [], ...campos } = montarPatch({ ...snap.data(), codigo });
+    const { entradaHistorico, nota, notaDesconto, apagar = [], ...campos } = montarPatch({ ...snap.data(), codigo });
     // A resposta leva o horário do servidor, como a do link (antes do
     // deleteField: o marcador de apagar também é um objeto).
     if (campos.resposta) campos.resposta = { ...campos.resposta, respondidaEm: serverTimestamp() };
@@ -83,6 +85,8 @@ export function useRenovacoes(ano) {
     tx.update(snap.ref, { ...campos, historico: arrayUnion(entradaHistorico) });
     if (nota) tx.set(refNota(codigo), nota);
     else if (nota === null) tx.delete(refNota(codigo));
+    if (notaDesconto) tx.set(refNotaDesconto(codigo), notaDesconto);
+    else if (notaDesconto === null) tx.delete(refNotaDesconto(codigo));
   }), []);
 
   /** Registra o envio de vários convites (WhatsApp ou "marcar como enviado"). */
@@ -136,6 +140,17 @@ export function useRenovacoes(ano) {
     return novos.length + existentes.length;
   }, [convites, alterar]);
 
+  /** Liga o desconto de irmão nos convites reconhecidos (lote). */
+  const aplicarIrmaos = useCallback(
+    (codigos, por) => Promise.all(codigos.map((c) => alterar(c, (atual) => patchIrmaoAutomatico(atual, { por })))),
+    [alterar]
+  );
+
+  const descontoEspecial = useCallback(
+    (codigo, { pct, motivo, por }) => alterar(codigo, (atual) => patchDescontoEspecial(atual, pct, motivo, { por })),
+    [alterar]
+  );
+
   const desfazerAutomatica = useCallback(
     (codigo, por) => alterar(codigo, (atual) => patchDesfazerAutomatica(atual, { por })),
     [alterar]
@@ -147,6 +162,6 @@ export function useRenovacoes(ano) {
     carregando: convites === undefined,
     erro,
     gerarConvites, registrarEnvio, naoRenovaraSemConvite, marcarNaoRenovara, desfazerNaoRenovara, ajustarBase, marcarIrmao,
-    renovarAutomatico, desfazerAutomatica,
+    renovarAutomatico, desfazerAutomatica, aplicarIrmaos, descontoEspecial,
   };
 }

@@ -14,7 +14,7 @@
  * fica igual à do link (planoId, forma, dia, respondidaEm), com
  * `canal: 'automatica'` — a efetivação (etapa 5) trata as duas do mesmo jeito.
  */
-import { STATUS, podeMudarStatus, opcoesDePlano, planoDaCampanha, datasDosPagamentos } from './renovacao';
+import { STATUS, podeMudarStatus, opcoesDePlano, planoDaCampanha, datasDosPagamentos, descontosExtras } from './renovacao';
 import { montarConvite } from './renovacaoEnvio';
 
 export const CANAL_AUTOMATICA = 'automatica';
@@ -63,8 +63,10 @@ export function calculoAutomatico(linha, campanha, planoId) {
     campanha,
     mensalidadeBaseCentavos: baseDe(linha),
     respondidaEm: null,
-    irmao: Boolean(linha.convite?.descontoIrmao),
+    // sem convite ainda: o convite nasce com o irmão reconhecido e a bolsa do cadastro
+    irmao: linha.convite ? Boolean(linha.convite.descontoIrmao) : Boolean(linha.irmaos?.length),
     noPrazoGarantido: true,
+    extras: descontosExtras(linha.convite || linha),
   });
   return opcoes.find((o) => o.planoId === planoId) || null;
 }

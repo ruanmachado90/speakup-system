@@ -34,7 +34,7 @@ describe('documento do convite', () => {
       codigo: 'cod-al-01', anoLetivo: 2027, studentId: 'al-01', alunoNome: 'Alice Ferreira Teste',
       responsavelNome: 'Marina Ferreira Teste', menorDeIdade: true,
       mensalidadeAtualCentavos: 18900, mensalidadeBaseCentavos: 18900, mensalidadeNovaCentavos: 20223,
-      status: STATUS.GERADA, enviosQtd: 0, descontoIrmao: false, temPendencia: false,
+      status: STATUS.GERADA, enviosQtd: 0, descontoIrmao: true, temPendencia: false, // irmã do Bento
     });
     expect(c.historico).toEqual([{ evento: 'gerada', em: agora, por: 'uid-sec' }]);
   });

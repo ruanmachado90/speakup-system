@@ -3,6 +3,7 @@ import { db } from "../firebase";
 import { APP_ID } from "./constants";
 import { formatCurrency } from "./formatters";
 import { lerCamposMatricula, validarContrato, montarParcelas } from "./matricula";
+import { lerBolsa } from "./bolsa";
 import {
   MODO_PLANO,
   MODO_CORRECAO,
@@ -62,7 +63,7 @@ export const saveStudent = async (e, user, modal, toastMsg, setModal, setSaving)
   }
 
   const formData = new FormData(e.target);
-  const cadastro = lerCadastro(formData);
+  const cadastro = { ...lerCadastro(formData), ...lerBolsa(formData) };
   const campos = lerCamposMatricula(formData);
   const vinculo = {
     course: campos.course,

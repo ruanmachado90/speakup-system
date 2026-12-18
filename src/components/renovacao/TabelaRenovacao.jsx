@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, Link2, Pencil, Users, UserX, Undo2, RefreshCw, MessageCircle } from 'lucide-react';
+import { Search, Link2, Pencil, Users, UserX, Undo2, RefreshCw, MessageCircle, Percent } from 'lucide-react';
 import {
   filtrarLinhas, contarPorGrupo, GRUPOS_FILTRO, contarPorSituacao, SITUACOES_FILTRO, abertoEmBR, precisaRevisar,
 } from '../../utils/renovacaoPainel';
@@ -54,7 +54,11 @@ function CelulaConvite({ l, onAcao }) {
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-1">
-        <Etiqueta tom={tom} title={l.nota ? `Motivo: ${l.nota.motivo}${l.nota.observacao ? ` (${l.nota.observacao})` : ''}` : undefined}>{rotulo}</Etiqueta>
+        <Etiqueta tom={tom} title={l.nota?.motivo ? `Motivo: ${l.nota.motivo}${l.nota.observacao ? ` (${l.nota.observacao})` : ''}` : undefined}>{rotulo}</Etiqueta>
+        {c.bolsaPct > 0 && <Etiqueta tom="info">Bolsa {String(c.bolsaPct).replace('.', ',')}%</Etiqueta>}
+        {c.descontoEspecialPct > 0 && (
+          <Etiqueta tom="info" title={l.notaDesconto?.motivo ? `Motivo: ${l.notaDesconto.motivo}` : undefined}>Desconto {String(c.descontoEspecialPct).replace('.', ',')}%</Etiqueta>
+        )}
         {c.enviosQtd > 1 && <span className="text-[11px] text-content-muted tabular-nums">{c.enviosQtd} envios</span>}
       </div>
       {l.resposta ? (
@@ -77,6 +81,7 @@ function CelulaConvite({ l, onAcao }) {
           <>
             <AcaoIcone rotulo="Renovação automática" onClick={() => onAcao('automatica', l)}><RefreshCw size={14} aria-hidden="true" /></AcaoIcone>
             <AcaoIcone rotulo="Ajustar valor" onClick={() => onAcao('valor', l)}><Pencil size={14} aria-hidden="true" /></AcaoIcone>
+            <AcaoIcone rotulo="Desconto especial" pressionado={c.descontoEspecialPct > 0} onClick={() => onAcao('desconto', l)}><Percent size={14} aria-hidden="true" /></AcaoIcone>
             <AcaoIcone rotulo={c.descontoIrmao ? 'Tirar desconto de irmão' : 'Dar desconto de irmão'} pressionado={Boolean(c.descontoIrmao)}
               onClick={() => onAcao('irmao', l)}><Users size={14} aria-hidden="true" /></AcaoIcone>
           </>
@@ -222,10 +227,15 @@ export default function TabelaRenovacao({ linhas, selecionados, setSelecionados,
                       Convite com o valor do ano como mensalidade.{' '}
                       {podeAjustar(l.convite) ? 'Corrija no lápis antes de a família responder.' : 'A família já respondeu: fale com a direção.'}
                     </p>
-                  ) : l.convite && l.convite.mensalidadeBaseCentavos !== l.mensalidadeAtual ? (
-                    <p className="text-su-xs text-content-muted">Base ajustada para {brl(l.convite.mensalidadeBaseCentavos)}</p>
-                  ) : l.parcela12NoPrazo !== l.mensalidadeNova && (
-                    <p className="text-su-xs text-content-muted">12x renovando no prazo: {brl(l.parcela12NoPrazo)}</p>
+                  ) : (
+                    <>
+                      {l.convite && l.convite.mensalidadeBaseCentavos !== l.mensalidadeAtual && (
+                        <p className="text-su-xs text-content-muted">Base ajustada para {brl(l.convite.mensalidadeBaseCentavos)}</p>
+                      )}
+                      {l.parcela12NoPrazo !== (l.convite?.mensalidadeNovaCentavos ?? l.mensalidadeNova) && (
+                        <p className="text-su-xs text-content-muted">12x renovando no prazo: {brl(l.parcela12NoPrazo)}</p>
+                      )}
+                    </>
                   )}
                 </td>
                 <td className="px-3 py-2.5 align-top">
@@ -246,6 +256,10 @@ export default function TabelaRenovacao({ linhas, selecionados, setSelecionados,
                     {precisaRevisar(l) && (
                       <Etiqueta tom="aviso" title="Confira o valor (lápis na coluna Convite) antes de enviar">Revisar valor</Etiqueta>
                     )}
+                    {l.bolsaSemValorCheio && (
+                      <Etiqueta tom="aviso" title="Aluno com bolsa no cadastro, mas sem a mensalidade sem bolsa (valor cheio). Preencha no cadastro do aluno.">Bolsista: falta valor cheio</Etiqueta>
+                    )}
+                    {!l.convite && l.bolsaPct > 0 && <Etiqueta tom="info">Bolsa {String(l.bolsaPct).replace('.', ',')}%</Etiqueta>}
                     {l.irmaos.length > 0 && <Etiqueta tom="neutro" title={`Irmão(s): ${l.irmaos.join(', ')}`}>Irmão: {l.irmaos.map((n) => n.split(' ')[0]).join(', ')}</Etiqueta>}
                     {l.convite?.descontoIrmao && <Etiqueta tom="sucesso">Desconto de irmão</Etiqueta>}
                   </div>

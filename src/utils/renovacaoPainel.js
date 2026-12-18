@@ -6,11 +6,35 @@
 import {
   paraCentavos, reajustar, calcularPlano, planoDaCampanha, contratoVaiAte, parcelasAntigasDoAno,
   pendencias, grupoDoCurso, precisaRevisarValor, telefoneDeEnvio, irmaosPorResponsavel,
-  pagamentoDoAnoInteiro,
+  pagamentoDoAnoInteiro, descontoAplicavel, descontosExtras,
 } from './renovacao';
 
 const idDoMembro = (m) => (m && typeof m === 'object' ? m.id : m);
 const normalizar = (s) => String(s || '').normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
+
+/**
+ * 12x renovando no prazo pelo que está NO CONVITE (base ajustada, irmão,
+ * bolsa, desconto especial): é o que a família vê. Sem convite, vale o
+ * `parcela12NoPrazo` da linha (cadastro).
+ */
+export function parcela12DoConvite(convite, campanha) {
+  const plano12 = campanha.planos.find((p) => p.meses.length === 12);
+  const nova = convite.mensalidadeNovaCentavos
+    ?? reajustar(convite.mensalidadeBaseCentavos, campanha.reajustePct, campanha.arredondamento);
+  if (!plano12) return nova;
+  return calcularPlano({
+    mensalidadeCentavos: nova,
+    plano: plano12,
+    desconto: descontoAplicavel({
+      campanha,
+      planoId: plano12.id,
+      respondidaEm: null,
+      noPrazoGarantido: (campanha.descontoRenovacaoNoPrazo?.pct || 0) > 0,
+      irmao: Boolean(convite.descontoIrmao),
+      extras: descontosExtras(convite),
+    }),
+  }).valorPagamento;
+}
 
 /**
  * Como o aluno paga hoje: dia do vencimento da parcela mais recente e a forma
@@ -56,7 +80,14 @@ export function montarLinhas({ students = [], payments = [], turmas = [], campan
     const parcelas = parcelasPorAluno.get(s.id) || [];
     // Pagou o ano de uma vez: `fee` é o valor do ano, não a mensalidade.
     const doAnoInteiro = pagamentoDoAnoInteiro(s, parcelas, campanha);
-    const atual = doAnoInteiro ? doAnoInteiro.mensalidade : paraCentavos(s.fee);
+    // Bolsista (18/12): a renovação parte do valor cheio e a bolsa entra como
+    // desconto. Sem o valor cheio no cadastro não dá para saber se `fee` já
+    // tem a bolsa: fica sem bolsa e cai em "Revisar valor".
+    const bolsaCadastro = Math.min(100, Number(s.bolsaPct) || 0);
+    const valorCheio = Number(s.valorCheio) || 0;
+    const bolsaSemValorCheio = bolsaCadastro > 0 && !(valorCheio > 0);
+    const bolsaPct = bolsaCadastro > 0 && valorCheio > 0 ? bolsaCadastro : 0;
+    const atual = bolsaPct ? paraCentavos(valorCheio) : doAnoInteiro ? doAnoInteiro.mensalidade : paraCentavos(s.fee);
     const nova = reajustar(atual, campanha.reajustePct, campanha.arredondamento);
     const antigas = parcelasAntigasDoAno(parcelas, ano);
     const ate = contratoVaiAte(parcelas);
@@ -75,16 +106,22 @@ export function montarLinhas({ students = [], payments = [], turmas = [], campan
       pagamentoAtual: doAnoInteiro
         ? { pagamentos: doAnoInteiro.pagamentos, valorPagamento: doAnoInteiro.valorPagamento, descontoPct: doAnoInteiro.descontoPct, rotulo: doAnoInteiro.rotulo }
         : null,
-      // 12x com o desconto de renovação no prazo (o caso mais comum)
-      parcela12NoPrazo: plano12 && pctNoPrazo
-        ? calcularPlano({ mensalidadeCentavos: nova, plano: plano12, desconto: { id: 'renovacao_no_prazo', pct: pctNoPrazo } }).valorPagamento
+      bolsaPct,
+      bolsaSemValorCheio,
+      // 12x com o maior desconto que se aplica (renovação no prazo, irmão, bolsa)
+      parcela12NoPrazo: plano12
+        ? calcularPlano({
+          mensalidadeCentavos: nova,
+          plano: plano12,
+          desconto: descontoAplicavel({ campanha, planoId: plano12.id, respondidaEm: null, noPrazoGarantido: pctNoPrazo > 0, irmao: Boolean(irmaos[s.id]), extras: descontosExtras({ bolsaPct }) }),
+        }).valorPagamento
         : nova,
       habitual: pagamentoHabitual(parcelas),
       contratoAte: ate,
       contratoInvadeAno: Boolean(ate && ate >= `${ano}-01`),
       antigas: { cancelar: antigas.cancelar.length, bloqueiam: antigas.bloqueiam.length },
       pendencia: pendencias(parcelas, hoje),
-      revisarValor: precisaRevisarValor(s, campanha),
+      revisarValor: precisaRevisarValor(bolsaPct ? { ...s, fee: valorCheio } : s, campanha) || bolsaSemValorCheio,
       irmaos: (irmaos[s.id] || []).map((id) => nomePorId.get(id)).filter(Boolean),
       sugerido: grupo === 'kids' || grupo === 'teens',
     };

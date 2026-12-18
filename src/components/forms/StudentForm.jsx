@@ -6,6 +6,7 @@ import { DataContext } from '../../context/DataContext';
 import { CursoBookSelect, TeacherSelect, ContratoFinanceiroFields, AvisoCpfExistente } from '../students/MatriculaFields';
 import MudancaMensalidade from '../students/MudancaMensalidade';
 import HistoricoMensalidade from '../students/HistoricoMensalidade';
+import BolsaFields from '../students/BolsaFields';
 import { alunosComMesmoCpf } from '../../utils/matricula';
 
 const formatCPF = (value) => {
@@ -152,6 +153,8 @@ export const StudentForm = ({ onSubmit }) => {
       ) : (
         <ContratoFinanceiroFields />
       )}
+
+      <BolsaFields aluno={aluno} onUsarComoMensalidade={editando ? (v) => setFee(String(v)) : undefined} />
 
       <div className="grid grid-cols-2 gap-4">
         <button

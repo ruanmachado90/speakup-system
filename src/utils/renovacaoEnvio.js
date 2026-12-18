@@ -113,7 +113,10 @@ export function montarConvite({ codigo, student, linha, campanha, por, agora = D
     parcelasAntigas: linha.antigas,
     temPendencia: linha.pendencia.quantidade > 0,
     revisarValor: linha.revisarValor,
-    descontoIrmao: false,
+    // irmão reconhecido pelo painel já nasce com o desconto (18/12/2026);
+    // a secretaria pode desligar no ícone de irmão
+    descontoIrmao: Boolean(linha.irmaos?.length),
+    ...(linha.bolsaPct > 0 ? { bolsaPct: linha.bolsaPct } : {}),
     status,
     enviosQtd: 0,
     historico: [{ evento: status, em: agora, por: por || null }],
@@ -226,7 +229,42 @@ export function patchIrmao(convite, ligado, { agora = Date.now(), por } = {}) {
   if (!podeAjustar(convite)) throw new Error('A família já respondeu: o desconto não pode mais mudar.');
   return {
     descontoIrmao: Boolean(ligado),
+    // escolha da secretaria: o "aplicar desconto de irmão" em lote não mexe mais
+    descontoIrmaoManual: true,
     entradaHistorico: { evento: ligado ? 'irmao_marcado' : 'irmao_desmarcado', em: agora, por: por || null },
+  };
+}
+
+/**
+ * Convites ainda sem resposta de irmãos reconhecidos que estão sem o desconto
+ * (gerados antes de 18/12/2026 ou irmão cadastrado depois). Não inclui quem a
+ * secretaria desligou à mão. `linhas` = linhas do painel (com `convite`).
+ */
+export const irmaosSemDesconto = (linhas = []) => linhas.filter((l) =>
+  l.irmaos?.length && l.convite && podeAjustar(l.convite) && !l.convite.descontoIrmao && !l.convite.descontoIrmaoManual);
+
+export function patchIrmaoAutomatico(convite, { agora = Date.now(), por } = {}) {
+  if (!podeAjustar(convite)) throw new Error('A família já respondeu: o desconto não pode mais mudar.');
+  return { descontoIrmao: true, entradaHistorico: { evento: 'irmao_reconhecido', em: agora, por: por || null } };
+}
+
+/**
+ * Desconto especial da secretaria (% livre, 0 tira). Não acumula com os
+ * outros: vale o maior (descontoAplicavel). O motivo é interno: vai em
+ * `renovacoes-notas/{codigo}-desconto`, nunca no convite (que a família lê).
+ */
+export function patchDescontoEspecial(convite, pct, motivo, { agora = Date.now(), por } = {}) {
+  if (!podeAjustar(convite)) throw new Error('A família já respondeu: o desconto não pode mais mudar.');
+  const valor = Math.round(Number(String(pct).replace(',', '.')) * 100) / 100;
+  if (!(valor >= 0 && valor <= 100)) throw new Error('O desconto deve ficar entre 0% e 100%.');
+  const texto = String(motivo || '').trim();
+  if (valor > 0 && !texto) throw new Error('Informe o motivo do desconto.');
+  return {
+    descontoEspecialPct: valor,
+    entradaHistorico: { evento: valor > 0 ? 'desconto_especial' : 'desconto_especial_retirado', pct: valor, em: agora, por: por || null },
+    notaDesconto: valor > 0
+      ? { anoLetivo: convite.anoLetivo, studentId: convite.studentId, conviteCodigo: convite.codigo, motivo: texto, pct: valor, em: agora, por: por || null }
+      : null,
   };
 }
 

@@ -6,7 +6,7 @@
  * A página MOSTRA os valores; quem grava as parcelas é a efetivação (etapa 5),
  * que recalcula tudo. As regras do Firestore conferem o que a página grava.
  */
-import { STATUS, opcoesDePlano, datasDosPagamentos, planoDaCampanha, diaEmBrasilia } from './renovacao';
+import { STATUS, opcoesDePlano, datasDosPagamentos, planoDaCampanha, diaEmBrasilia, descontosExtras } from './renovacao';
 import { soDigitos } from './matricula';
 import { urlWhatsApp } from './renovacaoEnvio';
 import { PAGINA_FAMILIA_PADRAO } from '../config/renovacao';
@@ -84,6 +84,7 @@ export function opcoesDoConvite({ convite, campanha, respondidaEm = Date.now() }
     mensalidadeBaseCentavos: convite.mensalidadeBaseCentavos,
     respondidaEm,
     irmao: Boolean(convite.descontoIrmao),
+    extras: descontosExtras(convite),
   });
 }
 

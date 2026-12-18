@@ -27,7 +27,9 @@ describe('lista do painel', () => {
   });
 
   it('mensalidade atual → nova (+7%) e 12x com o desconto no prazo (3,5%)', () => {
-    expect(linha('al-01')).toMatchObject({ mensalidadeAtual: 18900, mensalidadeNova: 20223, parcela12NoPrazo: 19515 });
+    expect(linha('al-03')).toMatchObject({ mensalidadeAtual: 18900, mensalidadeNova: 20223, parcela12NoPrazo: 19515 });
+    // Alice e Bento são irmãos (mesma responsável): o de irmão (10%) vence o de renovação (3,5%)
+    expect(linha('al-01')).toMatchObject({ mensalidadeNova: 20223, parcela12NoPrazo: 18201 });
   });
 
   it('turma vem de turmas.alunosIds; telefone do responsável, ou do aluno adulto', () => {

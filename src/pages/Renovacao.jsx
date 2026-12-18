@@ -7,7 +7,7 @@ import { useData } from '../context/DataContext';
 import { useAuthContext } from '../context/AuthContext';
 import { useCampanhaRenovacao } from '../hooks/useCampanhaRenovacao';
 import { useRenovacoes } from '../hooks/useRenovacoes';
-import { montarLinhas, resumoPainel, resumoResposta } from '../utils/renovacaoPainel';
+import { montarLinhas, resumoPainel, resumoResposta, parcela12DoConvite } from '../utils/renovacaoPainel';
 import { convitePorAluno } from '../utils/renovacaoEnvio';
 import { CAMPANHA_PADRAO_2027 } from '../config/renovacao';
 import TabelaRenovacao from '../components/renovacao/TabelaRenovacao';
@@ -83,7 +83,9 @@ export default function Renovacao() {
       return {
         ...l,
         convite,
+        ...(convite ? { parcela12NoPrazo: parcela12DoConvite(convite, campanha) } : {}),
         nota: convite ? notas.get(convite.codigo) || null : null,
+        notaDesconto: convite ? notas.get(`${convite.codigo}-desconto`) || null : null,
         resposta: resumoResposta(convite, campanha),
       };
     });
@@ -212,6 +214,8 @@ export default function Renovacao() {
           <button type="button" onClick={() => setAba('como-funciona')} className="font-semibold underline underline-offset-2">Como funciona</button>.
         </p>
       </div>
+
+      {acoes.avisoIrmaos}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
         <KPI label="Alunos ativos" value={resumo.ativos} format="number" accent="blue" sub={`${resumo.kidsTeens} em Kids e Teens`} />

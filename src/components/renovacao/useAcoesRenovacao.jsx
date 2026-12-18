@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { FilePlus2, MessageCircle, Link2, CheckCheck, X, RefreshCw } from 'lucide-react';
+import { FilePlus2, MessageCircle, Link2, CheckCheck, X, RefreshCw, Users } from 'lucide-react';
 import {
-  podeEnviar, gruposDeEnvio, linkDoConvite, csvConvites, SITUACAO_CONVITE,
+  podeEnviar, gruposDeEnvio, linkDoConvite, csvConvites, SITUACAO_CONVITE, irmaosSemDesconto,
 } from '../../utils/renovacaoEnvio';
 import FilaEnvio from './FilaEnvio';
-import { NaoRenovaraModal, AjustarValorModal, ConfirmarEnvioModal } from './ConviteModais';
+import { NaoRenovaraModal, AjustarValorModal, ConfirmarEnvioModal, DescontoEspecialModal } from './ConviteModais';
 import RenovacaoAutomaticaModal, { MensagensRenovacao } from './RenovacaoAutomaticaModal';
 import { podeRenovarAutomatico } from '../../utils/renovacaoAutomatica';
 
@@ -162,6 +162,11 @@ export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, 
             showToast('Envio registrado.', 'success');
           }} />
       )}
+      {modal?.tipo === 'desconto' && (
+        <DescontoEspecialModal nome={modal.l.nome} convite={modal.l.convite} motivoAtual={modal.l.notaDesconto?.motivo || ''} campanha={campanha} onClose={fechar}
+          onConfirmar={({ pct, motivo }) => renovacoes.descontoEspecial(modal.l.convite.codigo, { pct, motivo, por: uid })
+            .then(() => showToast(Number(String(pct).replace(',', '.')) > 0 ? `Desconto especial de ${modal.l.nome} salvo.` : `Desconto especial de ${modal.l.nome} retirado.`, 'success'))} />
+      )}
       {modal?.tipo === 'automatica' && (
         <RenovacaoAutomaticaModal linhas={modal.linhas} campanha={campanha} onClose={fechar}
           onConfirmar={async (itens) => {
@@ -181,5 +186,20 @@ export function useAcoesRenovacao({ renovacoes, campanha, linhas, selecionados, 
     </>
   );
 
-  return { barra, onAcao, exportar, camadas, aberta };
+  // Irmãos reconhecidos com convite sem o desconto (gerados antes de 18/12).
+  const semIrmao = irmaosSemDesconto(linhas);
+  const avisoIrmaos = semIrmao.length > 0 && (
+    <div className="flex flex-wrap items-center gap-3 rounded-su-md border border-amber-200 bg-amber-50 p-3 text-su-sm text-amber-900">
+      <Users size={18} className="flex-shrink-0" aria-hidden="true" />
+      <p className="flex-1">
+        {semIrmao.length} convite(s) de irmãos ainda sem o desconto de irmão: {semIrmao.slice(0, 4).map((l) => l.nome.split(' ')[0]).join(', ')}{semIrmao.length > 4 ? '…' : ''}.
+      </p>
+      <button type="button" className={btnPri} disabled={ocupado}
+        onClick={() => executar(() => renovacoes.aplicarIrmaos(semIrmao.map((l) => l.convite.codigo), uid), () => `Desconto de irmão aplicado em ${semIrmao.length} convite(s).`)}>
+        <Users size={14} aria-hidden="true" /> Aplicar desconto de irmão
+      </button>
+    </div>
+  );
+
+  return { barra, onAcao, exportar, camadas, aberta, avisoIrmaos };
 }

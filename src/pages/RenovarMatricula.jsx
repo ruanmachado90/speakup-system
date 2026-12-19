@@ -75,7 +75,7 @@ const baixarPDF = (contrato) => gerarContratoPDF(
 );
 
 /** Comprovante: depois de responder (na hora ou voltando ao link). */
-function Comprovante({ convite, campanha, contrato, agora }) {
+function Comprovante({ convite, campanha, contrato, agora, emailNaoEnviado }) {
   const [erroPdf, setErroPdf] = useState('');
   const cond = contrato?.desconto?.condicao || {};
   return (
@@ -109,6 +109,11 @@ function Comprovante({ convite, campanha, contrato, agora }) {
         </button>
       )}
       {erroPdf && <p role="alert" className="text-su-sm text-danger">{erroPdf}</p>}
+      {emailNaoEnviado && (
+        <p className="text-su-sm text-content-muted">
+          A cópia por e-mail não foi enviada porque a verificação do Google não foi concluída. O PDF acima é a sua via; se quiser por e-mail, é só pedir à secretaria.
+        </p>
+      )}
     </Pagina>
   );
 }
@@ -129,6 +134,11 @@ export default function RenovarMatricula() {
   const [concluido, setConcluido] = useState(null); // contrato gravado agora
   const [ip, setIp] = useState('');
   const [recaptcha, setRecaptcha] = useState('');
+  // O reCAPTCHA só protege a CÓPIA POR E-MAIL (opcional). Ele nunca bloqueia a
+  // renovação: no celular de uma mãe (dez/2026) o Google não carregou ("Não foi
+  // possível conectar-se ao serviço reCAPTCHA") e a página travava a matrícula.
+  const [captchaFalhou, setCaptchaFalhou] = useState(false);
+  const [emailNaoEnviado, setEmailNaoEnviado] = useState(false);
   const recaptchaRef = useRef(null);
   const agoraRef = useRef(Date.now());
 
@@ -183,7 +193,7 @@ export default function RenovarMatricula() {
     return <div className="flex min-h-screen items-center justify-center bg-surface-page text-content-muted"><Loader2 className="animate-spin" aria-label="Carregando" /></div>;
   }
   if (estado.erro) return <Mensagem campanha={campanha} titulo="Não foi possível abrir a renovação.">Verifique a internet e tente de novo. Se continuar, fale com a secretaria.</Mensagem>;
-  if (concluido) return <Comprovante convite={convite} campanha={campanha} contrato={concluido} agora />;
+  if (concluido) return <Comprovante convite={convite} campanha={campanha} contrato={concluido} agora emailNaoEnviado={emailNaoEnviado} />;
 
   const situacao = situacaoDoLink({ convite, campanha });
   if (situacao === 'invalido') return <Mensagem campanha={campanha} titulo="Este link não é válido.">Confira se o link foi copiado inteiro ou peça um novo à secretaria.</Mensagem>;
@@ -202,7 +212,9 @@ export default function RenovarMatricula() {
     e.preventDefault();
     const encontrados = validarEscolha({ ...escolha, ...assinatura }, campanha);
     const querEmail = Boolean(assinatura.email.trim());
-    if (querEmail && RECAPTCHA_SITE_KEY && !recaptcha) encontrados.push('Confirme que você não é um robô para receber o e-mail.');
+    // Sem o "não sou um robô" (não marcado ou o Google não carregou), a renovação
+    // segue; só a cópia por e-mail fica de fora — o PDF baixa de qualquer jeito.
+    const podeEmail = querEmail && (!RECAPTCHA_SITE_KEY || Boolean(recaptcha));
     setErros(encontrados);
     if (encontrados.length) return;
     setEnviando(true);
@@ -215,10 +227,11 @@ export default function RenovarMatricula() {
       lote.update(ref('renovacoes', convite.codigo), { status: 'respondida', resposta: { ...montarResposta(escolha), respondidaEm: serverTimestamp() } });
       lote.set(ref('contratos', idContratoDoAno(convite.studentId, convite.anoLetivo)), contrato);
       await lote.commit();
+      setEmailNaoEnviado(querEmail && !podeEmail);
       setConcluido(contrato);
       window.scrollTo(0, 0);
       baixarPDF(contrato).catch((err) => console.error('[renovar] PDF:', err));
-      if (querEmail) {
+      if (podeEmail) {
         enviarContratoPorEmail({
           aluno_nome: convite.alunoNome, responsavel_nome: contrato.nome, contrato_html: htmlDoContratoRenovacao(contrato),
           destinatario: assinatura.email.trim(), recaptchaToken: recaptcha,
@@ -385,9 +398,18 @@ export default function RenovarMatricula() {
             <span className={labelCls}>E-mail <span className="font-body font-normal text-content-muted">(opcional, para receber uma cópia)</span></span>
             <input className={inputCls} type="email" autoComplete="email" value={assinatura.email} onChange={(e) => setA({ email: e.target.value })} />
           </label>
-          {RECAPTCHA_SITE_KEY && assinatura.email.trim() && (
-            <ReCAPTCHA ref={recaptchaRef} sitekey={RECAPTCHA_SITE_KEY} onChange={(t) => setRecaptcha(t || '')} onExpired={() => setRecaptcha('')} />
-          )}
+          {RECAPTCHA_SITE_KEY && assinatura.email.trim() && (captchaFalhou ? (
+            <p className="text-su-sm text-content-muted">
+              Não conseguimos carregar a verificação do Google neste aparelho. Você pode assinar e renovar normalmente: o contrato em PDF é baixado ao final, mas a cópia por e-mail não será enviada.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              <span className="block text-su-sm text-content-muted">Para receber a cópia por e-mail, marque “Não sou um robô”. Sem isso, a renovação vale do mesmo jeito.</span>
+              <ReCAPTCHA ref={recaptchaRef} sitekey={RECAPTCHA_SITE_KEY} hl="pt-BR"
+                onChange={(t) => setRecaptcha(t || '')} onExpired={() => setRecaptcha('')}
+                onErrored={() => { setRecaptcha(''); setCaptchaFalhou(true); }} />
+            </div>
+          ))}
           <label className="flex items-start gap-3 text-su-base text-content-body">
             <input type="checkbox" className="mt-1 h-5 w-5 flex-none accent-accent" checked={assinatura.aceite} onChange={(e) => setA({ aceite: e.target.checked })} />
             Li e concordo com o contrato de prestação de serviços educacionais de {convite.anoLetivo}.

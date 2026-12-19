@@ -197,10 +197,9 @@ export default function ContratoAssinatura() {
       setErro('Você deve aceitar os termos do contrato.');
       return;
     }
-    if (RECAPTCHA_SITE_KEY && !recaptchaToken) {
-      setErro('Confirme que você não é um robô.');
-      return;
-    }
+    // O reCAPTCHA só libera a cópia por e-mail; nunca bloqueia a assinatura
+    // (o Google pode não carregar no celular — ver RenovarMatricula, dez/2026).
+    const podeEmail = !RECAPTCHA_SITE_KEY || Boolean(recaptchaToken);
     setLoading(true);
     const now = new Date();
     const timestamp = now.toLocaleString('pt-BR', { hour12: false, timeZone: 'America/Sao_Paulo' }) + ' (BRT)';
@@ -219,7 +218,7 @@ export default function ContratoAssinatura() {
       setAssinado(true);
       // Enviar contrato por email (apenas se houver email válido)
       const emailDestinatario = aluno?.responsibleEmail || aluno?.email;
-      if (emailDestinatario && emailDestinatario.includes('@')) {
+      if (podeEmail && emailDestinatario && emailDestinatario.includes('@')) {
         try {
           await enviarContratoPorEmail({
             aluno_nome: aluno?.name,
@@ -282,9 +281,12 @@ export default function ContratoAssinatura() {
               <ReCAPTCHA
                 ref={recaptchaRef}
                 sitekey={RECAPTCHA_SITE_KEY}
+                hl="pt-BR"
                 onChange={token => setRecaptchaToken(token || '')}
                 onExpired={() => setRecaptchaToken('')}
+                onErrored={() => setRecaptchaToken('')}
               />
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Marque para receber a cópia por e-mail. Se a verificação não carregar, você pode assinar normalmente.</div>
             </div>
           )}
           {erro && <div style={{ color: 'red', fontSize: 14, marginBottom: 8 }}>{erro}</div>}

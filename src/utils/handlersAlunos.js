@@ -19,6 +19,7 @@ const col = (name) => collection(db, "artifacts", APP_ID, "public", "data", name
 const CAMPOS_CADASTRAIS = [
   'name', 'cpf', 'contact', 'email', 'dataNascimento',
   'responsibleName', 'responsibleCpf', 'responsibleContact', 'responsibleEmail',
+  'cep', 'address',
 ];
 
 const lerCadastro = (formData) => Object.fromEntries(

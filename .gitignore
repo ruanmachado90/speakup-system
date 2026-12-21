@@ -34,3 +34,6 @@ dist-ssr
 # máquina local — o repositório é público e o gabarito não pode vazar.
 # firebase.json também ignora a pasta no deploy.
 public/extra-resources/
+
+# Saída dos scripts de manutenção (relatórios com dados de alunos, backups)
+scripts/saida/

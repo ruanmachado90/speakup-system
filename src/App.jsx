@@ -545,15 +545,9 @@ function AppContent() {
                       <div className="border rounded-lg p-3">{modal.data?.installments || 12}</div>
                     </div>
 
-                    <div>
-                      <p className="text-xs text-slate-500 mb-1">Data de início</p>
-                      <div className="border rounded-lg p-3">{modal.data?.startDate}</div>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-slate-500 mb-1">Status</p>
-                      <div className="border rounded-lg p-3">{modal.data?.status}</div>
-                    </div>
+                    <div><p className="text-xs text-slate-500 mb-1">Data de início</p><div className="border rounded-lg p-3">{modal.data?.startDate}</div></div>
+                    <div><p className="text-xs text-slate-500 mb-1">Status</p><div className="border rounded-lg p-3">{modal.data?.status}</div></div>
+                    <div className="col-span-3"><p className="text-xs text-slate-500 mb-1">Endereço</p><div className="border rounded-lg p-3">{[modal.data?.address, modal.data?.cep && `CEP ${modal.data.cep}`].filter(Boolean).join(' · ') || '—'}</div></div>
 
                     <div className="col-span-3">
                       <p className="text-xs text-slate-500 mb-1">Turma</p>

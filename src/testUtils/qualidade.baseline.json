@@ -45,7 +45,7 @@
     "src/utils/timbre.js": 9
   },
   "linhas": {
-    "src/App.jsx": 775,
+    "src/App.jsx": 769,
     "src/pages/AIManager.jsx": 638,
     "src/pages/Finance.jsx": 979,
     "src/pages/ProfessorDashboard.jsx": 1757,

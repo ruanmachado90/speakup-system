@@ -7,6 +7,7 @@ import { CursoBookSelect, TeacherSelect, ContratoFinanceiroFields, AvisoCpfExist
 import MudancaMensalidade from '../students/MudancaMensalidade';
 import HistoricoMensalidade from '../students/HistoricoMensalidade';
 import BolsaFields from '../students/BolsaFields';
+import EnderecoFields from '../students/EnderecoFields';
 import { alunosComMesmoCpf } from '../../utils/matricula';
 
 const formatCPF = (value) => {
@@ -30,14 +31,12 @@ const formatPhone = (value) => {
   return value;
 };
 
-const formatCEP = (value) => value.replace(/\D/g, '').slice(0, 8).replace(/(\d{5})(\d)/, '$1-$2');
-
 const MaskedInput = ({ label, name, defaultValue, mask, required, onValueChange }) => {
   const [value, setValue] = useState(defaultValue || '');
 
   const handleChange = (e) => {
     const rawValue = e.target.value;
-    const formatted = mask === 'cpf' ? formatCPF(rawValue) : mask === 'phone' ? formatPhone(rawValue) : mask === 'cep' ? formatCEP(rawValue) : rawValue;
+    const formatted = mask === 'cpf' ? formatCPF(rawValue) : mask === 'phone' ? formatPhone(rawValue) : rawValue;
     setValue(formatted);
     onValueChange?.(formatted);
   };
@@ -120,12 +119,7 @@ export const StudentForm = ({ onSubmit }) => {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
-        <MaskedInput label="CEP" name="cep" defaultValue={aluno.cep} mask="cep" />
-        <div className="col-span-2">
-          <Form label="Endereço" name="address" defaultValue={aluno.address} placeholder="Rua, número, bairro, cidade - UF" />
-        </div>
-      </div>
+      <EnderecoFields aluno={aluno} />
 
       <CursoBookSelect defaultCurso={aluno.course} defaultBook={aluno.book} />
       <TeacherSelect defaultValue={aluno.teacher} defaultProfessorId={aluno.professorId} required />

@@ -169,3 +169,31 @@ export function escolherCep(endereco, resultados) {
   if (unicos.length === 1) return { cep: null, motivo: 'cidade não escrita no endereço e bairro não confere', candidatos };
   return { cep: null, motivo: `${unicos.length} CEPs possíveis`, candidatos };
 }
+
+// ── Formulários: CEP digitado → endereço (busca por CEP do ViaCEP) ──────────
+
+export const urlViaCepPorCep = (cep) => `https://viacep.com.br/ws/${cepDigitos(cep)}/json/`;
+
+/**
+ * Texto do endereço a partir da resposta do ViaCEP, no formato que o
+ * formulário público sempre gravou ("Rua X, Bairro, Cidade - UF"). CEP geral
+ * da cidade vem sem rua/bairro: só "Cidade - UF". Resposta inválida → ''.
+ */
+export function enderecoDoViaCep(dados) {
+  if (!dados || dados.erro || !dados.localidade) return '';
+  const cidade = `${dados.localidade}${dados.uf ? ` - ${dados.uf}` : ''}`;
+  return [dados.logradouro, dados.bairro, cidade].map((p) => String(p || '').trim()).filter(Boolean).join(', ');
+}
+
+/** O endereço tem número da casa (ou "s/n")? */
+export const temNumero = (endereco) => /\d|\bs\s*\/?\s*n\b/i.test(String(endereco || ''));
+
+/** Erros de CEP/endereço para formulários que os exigem ({} = ok). */
+export function validarCepEndereco({ cep, endereco }) {
+  const e = {};
+  if (!cepDigitos(cep)) e.cep = 'Informe o CEP (8 números).';
+  const t = String(endereco || '').trim();
+  if (t.length < 8) e.endereco = 'Informe o endereço.';
+  else if (!temNumero(t)) e.endereco = 'Inclua o número da casa (ou s/n).';
+  return e;
+}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { APP_ID } from '../utils/constants';
+import { urlViaCepPorCep, enderecoDoViaCep, validarCepEndereco, temNumero } from '../utils/cepEndereco';
 import { CheckCircle, Loader2, AlertCircle, User, CreditCard, Users, GraduationCap, Shield } from 'lucide-react';
 
 const col = (name) => collection(db, 'artifacts', APP_ID, 'public', 'data', name);
@@ -118,9 +119,9 @@ export default function Registro() {
     if (cep.length === 8) {
       setBuscandoCep(true);
       try {
-        const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-        const data = await res.json();
-        if (!data.erro) { set('endereco', `${data.logradouro}, ${data.bairro}, ${data.localidade} - ${data.uf}`); clearErr('cep'); }
+        const res = await fetch(urlViaCepPorCep(cep));
+        const endereco = enderecoDoViaCep(await res.json());
+        if (endereco) { set('endereco', endereco); clearErr('cep'); clearErr('endereco'); }
         else setErros(p => ({ ...p, cep: 'CEP não encontrado.' }));
       } catch { /* silent */ } finally { setBuscandoCep(false); }
     }
@@ -136,6 +137,8 @@ export default function Registro() {
       if (!form.responsavelNome.trim()) e.responsavelNome = 'Campo obrigatório.';
       if (!form.responsavelCelular || form.responsavelCelular.replace(/\D/g, '').length < 10) e.responsavelCelular = 'Celular inválido.';
     }
+    // CEP e endereço obrigatórios desde dez/2026 (issue #10: alunos sem endereço).
+    Object.assign(e, validarCepEndereco(form));
     if (!form.formaPagamento) e.formaPagamento = 'Selecione uma opção.';
     if (!form.diaVencimento) e.diaVencimento = 'Selecione uma data.';
     if (!consentimento) e.consentimento = 'Você precisa aceitar os termos para continuar.';
@@ -308,16 +311,19 @@ export default function Registro() {
                 <Field label="Email" error={erros.email}>
                   <Input ring={THEME.blue.ring} type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="seu@email.com" maxLength={200} />
                 </Field>
-                <Field label="CEP" error={erros.cep}>
+                <Field label="CEP" required error={erros.cep}>
                   <div className="relative">
                     <Input ring={THEME.blue.ring} value={form.cep} onChange={e => handleCEP(e.target.value)} placeholder="00000-000" />
                     {buscandoCep && <Loader2 size={14} className="animate-spin absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />}
                   </div>
                 </Field>
                 <div className="sm:col-span-2">
-                  <Field label="Endereço completo" error={erros.endereco}>
-                    <Input ring={THEME.blue.ring} value={form.endereco} onChange={e => set('endereco', e.target.value)} placeholder="Rua, número, bairro, cidade - UF" maxLength={300} />
+                  <Field label="Endereço completo" required error={erros.endereco}>
+                    <Input ring={THEME.blue.ring} value={form.endereco} onChange={e => { set('endereco', e.target.value); clearErr('endereco'); }} placeholder="Rua, número, bairro, cidade - UF" maxLength={300} />
                   </Field>
+                  {form.endereco && !temNumero(form.endereco) && !erros.endereco && (
+                    <p className="mt-1.5 text-xs text-slate-500">Confira o endereço e acrescente o número da casa (ou s/n).</p>
+                  )}
                 </div>
               </div>
             </SectionCard>

@@ -100,3 +100,19 @@ describe('escolherCep: na dúvida não grava', () => {
     expect(e.candidatos[0].cep).toBe('36770-500');
   });
 });
+
+describe('formulários', () => {
+  test('endereço a partir do ViaCEP (inclusive CEP geral da cidade)', () => {
+    const { enderecoDoViaCep } = require('../utils/cepEndereco');
+    expect(enderecoDoViaCep({ logradouro: 'Rua Coronel Vieira', bairro: 'Centro', localidade: 'Cataguases', uf: 'MG' })).toBe('Rua Coronel Vieira, Centro, Cataguases - MG');
+    expect(enderecoDoViaCep({ logradouro: '', bairro: '', localidade: 'Astolfo Dutra', uf: 'MG' })).toBe('Astolfo Dutra - MG');
+    expect(enderecoDoViaCep({ erro: true })).toBe('');
+  });
+  test('validação de CEP e endereço', () => {
+    const { validarCepEndereco } = require('../utils/cepEndereco');
+    expect(validarCepEndereco({ cep: '36770-028', endereco: 'Rua Coronel Vieira, 45, Centro, Cataguases - MG' })).toEqual({});
+    expect(validarCepEndereco({ cep: '36770-028', endereco: 'Rua Coronel Vieira, s/n, Centro' })).toEqual({});
+    expect(validarCepEndereco({ cep: '3677', endereco: '' })).toEqual({ cep: expect.any(String), endereco: 'Informe o endereço.' });
+    expect(validarCepEndereco({ cep: '36770028', endereco: 'Rua Coronel Vieira, Centro, Cataguases - MG' }).endereco).toMatch(/número/);
+  });
+});

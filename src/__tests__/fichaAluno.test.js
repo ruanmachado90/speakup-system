@@ -20,6 +20,7 @@ const HOJE = new Date(2026, 10, 24); // 24/11/2026
 const aluno = {
   id: 'a1', name: 'João & Maria', cpf: '52998224725', contact: '(32) 99999-0000',
   email: 'joao@teste.local', dataNascimento: '2012-03-05',
+  cep: '36770-028', address: 'Rua Coronel Vieira, 45, Centro, Cataguases - MG',
   responsibleName: 'Ana Souza', responsibleCpf: '11144477735', responsibleContact: '(32) 98888-0000',
   course: 'TEENS', book: 'Out Loud 3', teacher: 'Vera', fee: 250, installments: 12,
   startDate: '2026-02-02', dueDate: '2026-02-10', matriculaDate: '2026-01-20', status: 'ativo',
@@ -68,6 +69,8 @@ describe('dadosDaFicha', () => {
     expect(tudo['Data de nascimento']).toBe('05/03/2012');
     expect(tudo.Vencimento).toBe('dia 10');
     expect(tudo.Mensalidade).toBe('R$ 250,00');
+    expect(tudo.CEP).toBe('36770-028');
+    expect(tudo['Endereço']).toBe('Rua Coronel Vieira, 45, Centro, Cataguases - MG');
   });
 
   it('sem responsável, o bloco some; vazio vira travessão', () => {

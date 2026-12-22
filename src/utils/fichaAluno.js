@@ -67,7 +67,8 @@ export function dadosDaFicha(student, payments = [], hoje = new Date()) {
   const aluno = [
     [['Nome', vazio(a.name)], ['CPF', formatCPF(a.cpf)]],
     [['Data de nascimento', data(a.dataNascimento)], ['Contato', vazio(a.contact)]],
-    [['E-mail', vazio(a.email)], ['', '']],
+    [['E-mail', vazio(a.email)], ['CEP', vazio(a.cep)]],
+    [['Endereço', vazio(a.address)], ['', '']],
   ];
 
   const temResponsavel = [a.responsibleName, a.responsibleCpf, a.responsibleContact, a.responsibleEmail]

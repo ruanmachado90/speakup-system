@@ -13,6 +13,7 @@ import { doc, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import { usePaymentActions } from '../hooks/useActions';
 import { APP_ID } from '../utils/constants';
+import { FILTROS_CONTRATO, filtrarPorContrato, seloDoContrato } from '../utils/contratoParcela';
 
 // Constants
 const MONTHS = Array.from({ length: 12 }, (_, i) => ({
@@ -87,7 +88,7 @@ const Finance = ({
   setFilterYear,
   filterStatus,
   setFilterStatus,
-  filteredPayments,
+  filteredPayments: parcelasDoMes,
   setModal,
 }) => {
   const { toastMsg } = useUI();
@@ -95,6 +96,8 @@ const Finance = ({
   
   // State management
   const [searchTerm, setSearchTerm] = useState('');
+  const [contrato, setContrato] = useState('todos'); // renovação x contrato anterior (contratoParcela.js)
+  const filteredPayments = useMemo(() => filtrarPorContrato(parcelasDoMes, contrato), [parcelasDoMes, contrato]);
   const [sortField, setSortField] = useState('');
   const [sortDirection, setSortDirection] = useState('asc');
   const [pixModalOpen, setPixModalOpen] = useState(false);
@@ -310,7 +313,7 @@ const Finance = ({
   // Reset para página 1 quando filtros mudam
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, filterMonth, filterYear, filterStatus]);
+  }, [searchTerm, filterMonth, filterYear, filterStatus, contrato]);
   
   // Calculate detailed stats for cards (optimized with single pass)
   const detailedStats = useMemo(() => {
@@ -456,27 +459,9 @@ const Finance = ({
     
     // Determine status icon
     const getStatusIcon = () => {
-      if (isPaid) {
-        return (
-          <span title="Pagamento Confirmado">
-            <CheckCircle size={18} className="text-emerald-600" />
-          </span>
-        );
-      }
-      
-      if (isOverdue) {
-        return (
-          <span title="Pagamento Vencido">
-            <XCircle size={18} className="text-red-600" />
-          </span>
-        );
-      }
-      
-      return (
-        <span title="Aguardando Pagamento">
-          <Clock size={18} className="text-amber-600" />
-        </span>
-      );
+      if (isPaid) return <span title="Pagamento Confirmado"><CheckCircle size={18} className="text-emerald-600" /></span>;
+      if (isOverdue) return <span title="Pagamento Vencido"><XCircle size={18} className="text-red-600" /></span>;
+      return <span title="Aguardando Pagamento"><Clock size={18} className="text-amber-600" /></span>;
     };
     
     return (
@@ -490,6 +475,7 @@ const Finance = ({
             <div>
               <div className="text-sm font-semibold text-gray-900">{name}</div>
               <div className="text-xs text-gray-500">{responsible}</div>
+              {seloDoContrato(payment) && <span className="mt-1 inline-block rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800">{seloDoContrato(payment)}</span>}
             </div>
           </div>
         </td>
@@ -522,6 +508,8 @@ const Finance = ({
         <td className="px-4 py-4">
           {payment.status === 'Pago' && payment.paymentMethod ? (
             <div className="text-sm text-gray-900">{payment.paymentMethod}</div>
+          ) : payment.formaPagamentoPrevista ? (
+            <div className="text-sm text-gray-500" title="Forma escolhida pela família na renovação">{payment.formaPagamentoPrevista} <span className="text-xs">(escolhida)</span></div>
           ) : (
             <div className="text-sm text-gray-400">-</div>
           )}
@@ -704,6 +692,14 @@ const Finance = ({
                     {option.label}
                   </option>
                 ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <label htmlFor="filter-contrato" className="text-xs text-slate-600 font-semibold min-w-fit">Contrato</label>
+              <select id="filter-contrato" value={contrato} onChange={(e) => setContrato(e.target.value)}
+                className="border px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent transition-all w-full sm:w-auto">
+                {FILTROS_CONTRATO.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
           </div>

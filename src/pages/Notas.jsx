@@ -4,7 +4,7 @@ import ModalAddAvaliacao from '../components/notas/ModalAddAvaliacao';
 import BoletimModal from '../components/notas/BoletimNotasModal';
 import { ArrowLeft, Plus, X } from 'lucide-react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
-import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
 import { db, auth } from '../firebase';
 import { buscarAlunosDasTurmas } from '../utils/buscarAlunos';
 import { useGrades, useExAlunosComNotas, CATEGORIAS, calcularConceito, conceitoCor, calcularMediaCategoria } from '../hooks/useNotas';
@@ -514,10 +514,9 @@ export default function Notas() {
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      if (user) { setAuthReady(true); }
-      else { signInAnonymously(auth).catch(() => { setAuthReady(true); }); }
-    });
+    // Sem login anônimo (dez/2026): as regras já recusavam anônimo em turmas e
+    // notas, então ele só criava usuários "anonymous" no Firebase a cada visita.
+    const unsub = onAuthStateChanged(auth, () => setAuthReady(true));
     return unsub;
   }, []);
 

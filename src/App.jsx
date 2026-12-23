@@ -11,6 +11,7 @@ import { TITULOS_ADMIN } from './utils/rotasAdmin';
 import { AuthProvider, useAuthContext } from './context/AuthContext';
 import { Users, LayoutDashboard, FileText, PieChart, PlusCircle, Calendar, ClipboardCheck, UserPlus, Menu, Sparkles, MessageSquare, BookOpen, SlidersHorizontal, Award, RefreshCw, GraduationCap } from 'lucide-react';
 import EmitirCertificadoModal from './components/students/EmitirCertificadoModal';
+import FamiliaAluno from './components/students/FamiliaAluno';
 import { PlacementTests, PlacementPublic } from './pages/placementLazy';
 
 import {
@@ -510,15 +511,8 @@ function AppContent() {
                   <h3 className="text-lg font-bold mb-4">Ficha de Matrícula</h3>
 
                   <div className="grid grid-cols-3 gap-4">
-                    <div>
-                      <p className="text-xs text-slate-500 mb-1">Nome do aluno</p>
-                      <div className="border rounded-lg p-3 font-semibold">{modal.data?.name}</div>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-slate-500 mb-1">CPF</p>
-                      <div className="border rounded-lg p-3">{modal.data?.cpf}</div>
-                    </div>
+                    <div><p className="text-xs text-slate-500 mb-1">Nome do aluno</p><div className="border rounded-lg p-3 font-semibold">{modal.data?.name}</div></div>
+                    <div><p className="text-xs text-slate-500 mb-1">CPF</p><div className="border rounded-lg p-3">{modal.data?.cpf}</div></div>
 
                     <div>
                       <p className="text-xs text-slate-500 mb-1">Contato</p>
@@ -548,6 +542,7 @@ function AppContent() {
                     <div><p className="text-xs text-slate-500 mb-1">Data de início</p><div className="border rounded-lg p-3">{modal.data?.startDate}</div></div>
                     <div><p className="text-xs text-slate-500 mb-1">Status</p><div className="border rounded-lg p-3">{modal.data?.status}</div></div>
                     <div className="col-span-3"><p className="text-xs text-slate-500 mb-1">Endereço</p><div className="border rounded-lg p-3">{[modal.data?.address, modal.data?.cep && `CEP ${modal.data.cep}`].filter(Boolean).join(' · ') || '—'}</div></div>
+                    <FamiliaAluno aluno={modal.data} />
 
                     <div className="col-span-3">
                       <p className="text-xs text-slate-500 mb-1">Turma</p>

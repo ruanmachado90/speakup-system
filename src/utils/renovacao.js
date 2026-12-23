@@ -293,7 +293,8 @@ export function irmaosPorResponsavel(students = []) {
   const raiz = (id) => { let r = id; while (pai.get(r) !== r) r = pai.get(r); pai.set(id, r); return r; };
   const unir = (a, b) => { const ra = raiz(a); const rb = raiz(b); if (ra !== rb) pai.set(rb, ra); };
 
-  const comResponsavel = students.filter((s) => String(s.responsibleName || '').trim() || soDigitos(s.responsibleCpf).length === 11);
+  // Vinculados à mão na ficha (familiaId, 23/12/2026) contam sempre.
+  const comResponsavel = students.filter((s) => s.familiaId || String(s.responsibleName || '').trim() || soDigitos(s.responsibleCpf).length === 11);
   comResponsavel.forEach((s) => pai.set(s.id, s.id));
 
   const primeiroPorChave = new Map();
@@ -303,6 +304,7 @@ export function irmaosPorResponsavel(students = []) {
     else primeiroPorChave.set(chave, id);
   };
   comResponsavel.forEach((s) => {
+    if (s.familiaId) ligar(`fam:${s.familiaId}`, s.id);
     const cpf = soDigitos(s.responsibleCpf);
     if (cpf.length === 11) ligar(`cpf:${cpf}`, s.id);
     // últimos 8 dígitos: o mesmo número com e sem DDD/55/9 extra

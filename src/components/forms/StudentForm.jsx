@@ -8,6 +8,7 @@ import MudancaMensalidade from '../students/MudancaMensalidade';
 import HistoricoMensalidade from '../students/HistoricoMensalidade';
 import BolsaFields from '../students/BolsaFields';
 import EnderecoFields from '../students/EnderecoFields';
+import FamiliaFields from '../students/FamiliaFields';
 import { alunosComMesmoCpf } from '../../utils/matricula';
 
 const formatCPF = (value) => {
@@ -96,7 +97,7 @@ export const StudentForm = ({ onSubmit }) => {
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       <h3 className="text-2xl font-black text-[#0a2540]">
-        {editando ? "Editar Aluno" : "Nova Matrícula"}
+        {editando ? "Editar Aluno" : aluno.irmaoDe ? "Matricular irmão(ã)" : "Nova Matrícula"}
       </h3>
 
       <div className="grid grid-cols-2 gap-4">
@@ -120,6 +121,7 @@ export const StudentForm = ({ onSubmit }) => {
       </div>
 
       <EnderecoFields aluno={aluno} />
+      <FamiliaFields aluno={aluno} students={students || []} />
 
       <CursoBookSelect defaultCurso={aluno.course} defaultBook={aluno.book} />
       <TeacherSelect defaultValue={aluno.teacher} defaultProfessorId={aluno.professorId} required />
@@ -154,7 +156,7 @@ export const StudentForm = ({ onSubmit }) => {
           <HistoricoMensalidade historico={aluno.historicoMensalidade} />
         </div>
       ) : (
-        <ContratoFinanceiroFields />
+        <ContratoFinanceiroFields defaultDueDate={aluno.vencimentoSugerido} />
       )}
 
       <BolsaFields aluno={aluno} onUsarComoMensalidade={editando ? (v) => setFee(String(v)) : undefined} />

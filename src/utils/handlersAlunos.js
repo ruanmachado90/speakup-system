@@ -4,6 +4,7 @@ import { APP_ID } from "./constants";
 import { formatCurrency } from "./formatters";
 import { lerCamposMatricula, validarContrato, montarParcelas } from "./matricula";
 import { lerBolsa } from "./bolsa";
+import { copiaParaIrmaos } from "./familia";
 import {
   MODO_PLANO,
   MODO_CORRECAO,
@@ -21,6 +22,12 @@ const CAMPOS_CADASTRAIS = [
   'responsibleName', 'responsibleCpf', 'responsibleContact', 'responsibleEmail',
   'cep', 'address',
 ];
+
+// Família (23/12/2026, utils/familia.js): ids dos irmãos que o formulário
+// mandou atualizar junto (dados do responsável e endereço).
+const irmaosParaCopiar = (formData) => (formData.get('aplicarIrmaos') === 'on'
+  ? String(formData.get('irmaosIds') || '').split(',').filter(Boolean).map((id) => ({ id }))
+  : []);
 
 const lerCadastro = (formData) => Object.fromEntries(
   CAMPOS_CADASTRAIS
@@ -129,11 +136,13 @@ export const saveStudent = async (e, user, modal, toastMsg, setModal, setSaving)
         if (novoValor.has(p.id)) updates.valuePlanned = novoValor.get(p.id);
         batch.update(refPorId.get(p.id), updates);
       }
+      const irmaos = copiaParaIrmaos(cadastro, irmaosParaCopiar(formData));
+      irmaos.forEach(({ id: irmaoId, dados }) => batch.update(doc(col("students"), irmaoId), dados));
 
       await batch.commit();
 
       if (!plano || plano.alterar.length === 0) {
-        toastMsg('Aluno atualizado com sucesso');
+        toastMsg(irmaos.length ? `Aluno atualizado (e ${irmaos.length} irmão(s))` : 'Aluno atualizado com sucesso');
       } else {
         const mantidas = plano.resumo.vencidasMantidas;
         toastMsg(
@@ -153,9 +162,17 @@ export const saveStudent = async (e, user, modal, toastMsg, setModal, setSaving)
 
     const batch = writeBatch(db);
     const studentRef = doc(col("students"));
+    // Matrícula de irmão: mesma família; o irmão que ainda não tinha família
+    // ganha o vínculo no mesmo lote.
+    const familiaId = String(formData.get('familiaId') || '') || null;
+    const irmaoDeId = String(formData.get('irmaoDeId') || '');
+    if (familiaId && irmaoDeId && formData.get('irmaoSemFamilia') === '1') {
+      batch.update(doc(col("students"), irmaoDeId), { familiaId });
+    }
     batch.set(studentRef, {
       ...cadastro,
       ...vinculo,
+      ...(familiaId ? { familiaId } : {}),
       fee: Number(campos.fee),
       dueDate: campos.dueDate,
       installments: Number(campos.installments),

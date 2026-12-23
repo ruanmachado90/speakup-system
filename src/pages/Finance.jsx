@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useUI } from '../context/UIContext';
-import { Search, Edit, X, Printer, Trash2, ChevronUp, ChevronDown, Link, Check, Settings, CheckCircle, DollarSign, AlertCircle, User, Clock, XCircle, Mail, FileText, Info, Download, FileDown, MessageCircle, CalendarClock, Plus } from 'lucide-react';
+import { Copy, Search, Edit, X, Printer, Trash2, ChevronUp, ChevronDown, Link, Check, Settings, CheckCircle, DollarSign, AlertCircle, User, Clock, XCircle, Mail, FileText, Info, Download, FileDown, MessageCircle, CalendarClock, Plus } from 'lucide-react';
 import { Card, KPI, PaymentMethodChart } from '../components';
 import { exportPaymentsToCSV, exportPaymentsToExcel, printPayments } from '../utils/export';
 import { gerarReciboMensalidadePDF } from '../utils/recibo';
@@ -14,6 +14,8 @@ import { db } from '../firebase';
 import { usePaymentActions } from '../hooks/useActions';
 import { APP_ID } from '../utils/constants';
 import { FILTROS_CONTRATO, filtrarPorContrato, seloDoContrato } from '../utils/contratoParcela';
+import { cobrancaWhatsApp, pagadorDaParcela } from '../utils/mensagemCobranca';
+import { parcelaEmAberto } from '../utils/mensalidade';
 
 // Constants
 const MONTHS = Array.from({ length: 12 }, (_, i) => ({
@@ -36,10 +38,11 @@ const isPaymentOverdue = (payment, today) => {
 
 const getStudentInfo = (payment, students) => {
   const student = students.find(s => s.id === payment.studentId);
+  const { pagador, temResponsavel } = pagadorDaParcela(payment, students);
   return {
     name: payment.studentName || student?.name || '-',
     responsible: student?.responsibleName || '-',
-    student
+    pagador, temResponsavel, student
   };
 };
 
@@ -162,54 +165,15 @@ const Finance = ({
     }
   }, [selectedPayment, students, payments, savingPix]);
 
-  const handleSendWhatsApp = useCallback((payment, student) => {
-    const paymentLink = `${window.location.origin}/pagamento/${payment.id}`;
-    const nome = student?.responsibleName || payment.studentName || 'Cliente';
-    const valor = formatCurrency(Number(payment.valuePlanned || 0));
-    const dataVencimento = new Date(payment.dueDate);
-    const hoje = new Date();
-    const diasRestantes = Math.ceil((dataVencimento - hoje) / (1000 * 60 * 60 * 24));
-    const dataFormatada = dataVencimento.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-
-    let statusMsg = '';
-    if (diasRestantes < 0) {
-      statusMsg = 'Cobrança vencida';
-    } else if (diasRestantes === 0) {
-      statusMsg = 'Cobrança vence hoje';
-    } else if (diasRestantes <= 3) {
-      statusMsg = 'Cobrança próxima ao vencimento';
-    } else {
-      statusMsg = 'Lembrete de cobrança';
-    }
-
-    const diasTexto = diasRestantes < 0 
-      ? `venceu há ${Math.abs(diasRestantes)} dia${Math.abs(diasRestantes) !== 1 ? 's' : ''}`
-      : diasRestantes === 0
-        ? 'vence hoje'
-        : `daqui a ${diasRestantes} dia${diasRestantes !== 1 ? 's' : ''}`;
-
-    const descricao = payment.description || 'Mensalidade - SpeakUp English School';
-
-    // Inclui informações PIX na mensagem
-    let pixInfo = '';
-    if (payment.pixCode) {
-      pixInfo += `\n\n*PIX Copia e Cola:*\n${payment.pixCode}`;
-    }
-    if (payment.pixQRCode) {
-      pixInfo += `\n\n*QR Code PIX disponível no link acima.*`;
-    }
-
-    const mensagem = `*AVISO DE VENCIMENTO DE COBRANCA*\n${statusMsg}\n\nOla, ${nome}\n\nLembramos que a sua cobranca no valor de *${valor}* vence em *${dataFormatada}* (${diasTexto}).\n\n*Descricao:* ${descricao}\n\nClique no link abaixo para visualizar a cobranca:\n${paymentLink}${pixInfo}\n\nAtenciosamente,\n*Equipe SpeakUp*`;
-
-    const telefone = student?.responsiblePhone || student?.phone || '';
-    const telefoneNumeros = telefone.replace(/\D/g, '');
-
-    const whatsappUrl = telefoneNumeros
-      ? `https://wa.me/55${telefoneNumeros}?text=${encodeURIComponent(mensagem)}`
-      : `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
-
-    window.open(whatsappUrl, '_blank');
-  }, []);
+  // Mensagem única (utils/mensagemCobranca.js): irmãos no mesmo dia vão juntos.
+  const enviarCobranca = useCallback((payment, modo) => {
+    const { texto, url, parcelas } = cobrancaWhatsApp(payment, { payments, students, origem: window.location.origin });
+    if (modo !== 'copiar') return window.open(url, '_blank');
+    navigator.clipboard.writeText(texto).then(
+      () => toastMsg(parcelas.length > 1 ? `Mensagem da família copiada (${parcelas.length} cobranças juntas).` : 'Mensagem de cobrança copiada.'),
+      () => toastMsg('Não foi possível copiar a mensagem.'),
+    );
+  }, [payments, students, toastMsg]);
 
   const handleSort = useCallback((field) => {
     setSortField(prevField => {
@@ -243,8 +207,8 @@ const Finance = ({
         
         switch (sortField) {
           case 'name': {
-            const { name: nameA } = getStudentInfo(a, students);
-            const { name: nameB } = getStudentInfo(b, students);
+            const { pagador: nameA } = getStudentInfo(a, students);
+            const { pagador: nameB } = getStudentInfo(b, students);
             valueA = nameA.toLowerCase();
             valueB = nameB.toLowerCase();
             const comparison = valueA.localeCompare(valueB);
@@ -445,7 +409,7 @@ const Finance = ({
 
   // Payment table row component
   const PaymentRow = ({ payment }) => {
-    const { name, responsible, student } = getStudentInfo(payment, students);
+    const { name, pagador, temResponsavel, student } = getStudentInfo(payment, students);
     const today = new Date().setHours(0,0,0,0);
     const isOverdue = isPaymentOverdue(payment, today);
     const isPaid = payment.status === 'Pago';
@@ -473,8 +437,8 @@ const Finance = ({
               <User size={18} />
             </div>
             <div>
-              <div className="text-sm font-semibold text-gray-900">{name}</div>
-              <div className="text-xs text-gray-500">{responsible}</div>
+              <div className="text-sm font-semibold text-gray-900">{pagador}</div>
+              {temResponsavel && <div className="text-xs text-gray-500">Aluno: {name}</div>}
               {seloDoContrato(payment) && <span className="mt-1 inline-block rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-800">{seloDoContrato(payment)}</span>}
             </div>
           </div>
@@ -542,17 +506,13 @@ const Finance = ({
         <td className="px-4 py-4">
           <div className="flex items-center gap-2">
 
-            {/* Send WhatsApp (sempre ativo) */}
-            <button
-              onClick={() => {
-                handleSendWhatsApp(payment, student);
-              }}
-              aria-label="Enviar cobrança por WhatsApp"
-              className="p-2 rounded-lg transition-all text-green-600 hover:bg-green-50 cursor-pointer"
-              title="Enviar cobrança por WhatsApp"
-            >
-              <MessageCircle size={18} />
-            </button>
+            {/* Cobrança por WhatsApp / copiar: só de parcela em aberto */}
+            <button onClick={() => enviarCobranca(payment)} disabled={!parcelaEmAberto(payment)} aria-label="Enviar cobrança por WhatsApp"
+              title={parcelaEmAberto(payment) ? 'Enviar cobrança por WhatsApp' : 'Parcela já paga ou cancelada'}
+              className="p-2 rounded-lg transition-all text-green-600 hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"><MessageCircle size={18} /></button>
+            <button onClick={() => enviarCobranca(payment, 'copiar')} disabled={!parcelaEmAberto(payment)} aria-label="Copiar mensagem de cobrança"
+              title={parcelaEmAberto(payment) ? 'Copiar mensagem de cobrança (com o link)' : 'Parcela já paga ou cancelada'}
+              className="p-2 rounded-lg transition-all text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"><Copy size={18} /></button>
             
             {/* Edit/Update Payment */}
             <button 

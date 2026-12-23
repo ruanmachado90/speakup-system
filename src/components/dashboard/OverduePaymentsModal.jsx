@@ -82,7 +82,7 @@ export default function OverduePaymentsModal({ isOpen, onClose, payments, studen
                     payment={p}
                     tone="red"
                     meta={`há ${dias} dia${dias !== 1 ? 's' : ''}`}
-                    onAvisar={(payment) => enviarWhatsAppCobranca(payment, students)}
+                    onAvisar={(payment) => enviarWhatsAppCobranca(payment, students, payments)}
                   />
                 );
               })}

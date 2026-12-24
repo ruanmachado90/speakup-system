@@ -30,10 +30,11 @@ export default function FamiliaAluno({ aluno: inicial }) {
   };
 
   return (
-    <div className="col-span-3 space-y-3 rounded-lg border p-3">
+    <section className="space-y-3 rounded-su-lg border border-subtle bg-surface-card p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Users size={16} className="text-slate-500" aria-hidden="true" />
-        <p className="text-xs text-slate-500">Família (irmãos com o mesmo responsável)</p>
+        <Users size={16} className="text-content-muted" aria-hidden="true" />
+        <h4 className="font-display text-su-sm font-bold text-content-strong">Família</h4>
+        <span className="text-su-xs text-content-muted">irmãos com o mesmo responsável</span>
         <button type="button" className={`${btn} ml-auto`} onClick={() => setModal({ open: true, type: 'student', data: dadosParaIrmao(aluno, payments) })}>
           <UserPlus size={14} aria-hidden="true" /> Matricular irmão
         </button>
@@ -54,7 +55,7 @@ export default function FamiliaAluno({ aluno: inicial }) {
           </li>
         </ul>
       ) : (
-        <p className="text-sm text-slate-500">Nenhum irmão vinculado.</p>
+        <p className="text-su-sm text-content-muted">Nenhum irmão vinculado.</p>
       )}
 
       {venc.diferentes && (
@@ -74,6 +75,6 @@ export default function FamiliaAluno({ aluno: inicial }) {
           </button>
         </div>
       ))}
-    </div>
+    </section>
   );
 }

@@ -4,14 +4,12 @@ import ProfessoresAdmin from './pages/ProfessoresAdmin';
 import { useNavigate } from 'react-router-dom';
 import { signOut } from 'firebase/auth';
 import { auth, db } from './firebase';
-import { collection, query, where, onSnapshot, doc, getDoc, updateDoc } from 'firebase/firestore';
-import { APP_ID } from './utils/constants';
-import { formatDate } from './utils/formatters';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { TITULOS_ADMIN } from './utils/rotasAdmin';
 import { AuthProvider, useAuthContext } from './context/AuthContext';
 import { Users, LayoutDashboard, FileText, PieChart, PlusCircle, Calendar, ClipboardCheck, UserPlus, Menu, Sparkles, MessageSquare, BookOpen, SlidersHorizontal, Award, RefreshCw, GraduationCap } from 'lucide-react';
 import EmitirCertificadoModal from './components/students/EmitirCertificadoModal';
-import FamiliaAluno from './components/students/FamiliaAluno';
+import FichaAluno from './components/students/FichaAluno';
 import { PlacementTests, PlacementPublic } from './pages/placementLazy';
 
 import {
@@ -88,7 +86,6 @@ function AppContent() {
   const { user: authUser, role } = useAuthContext();
   const [sidebarMode, setSidebarMode] = useState('open'); // 'open' | 'mini' | 'closed'
   const [recadosNaoLidos, setRecadosNaoLidos] = useState(0);
-  const [modalContratoStatus, setModalContratoStatus] = useState(null); // null | 'loading' | { assinado, ... }
   const [certificadoAluno, setCertificadoAluno] = useState(null); // { aluno, turma } | null
 
   /* ================= CONTEXT (usando hooks seletores para performance) ================= */
@@ -110,23 +107,6 @@ function AppContent() {
     expenseCategoryOther
   } = useExpenseFilters();
 
-  // Busca status do contrato quando modal de aluno abre
-  useEffect(() => {
-    if (modal?.type === 'view' && modal?.data?.id) {
-      setModalContratoStatus('loading');
-      getDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'contratos', modal.data.id))
-        .then(snap => {
-          if (snap.exists()) {
-            setModalContratoStatus({ assinado: true, ...snap.data() });
-          } else {
-            setModalContratoStatus({ assinado: false, enviadoEm: modal.data.contratoEnviadoEm || null });
-          }
-        })
-        .catch(() => setModalContratoStatus({ assinado: false, enviadoEm: null }));
-    } else {
-      setModalContratoStatus(null);
-    }
-  }, [modal?.type, modal?.data?.id]);
   
   // Listener em tempo real para recados não lidos
   useEffect(() => {
@@ -171,7 +151,6 @@ function AppContent() {
   const { saveExpense, handleDeleteExpense, marcarDespesaPaga, reabrirDespesa, gerarRecorrentes } = useExpenseActions(user, modal, toastMsg, setModal, setExpenseSaving);
   const { saveLead } = useLeadActions(user, modal, toastMsg, setModal, setSaving);
   const { printDashboard, printFicha } = usePrintActions(dashboardRange, stats, monthlyData, teacherStats, filteredExpenses, modal, payments, professores);
-  const nomeProfessorModal = professores.find((p) => p.id === modal.data?.professorId)?.nome || modal.data?.teacher;
 
   /* ================= RENDER ================= */
   return (
@@ -435,7 +414,7 @@ function AppContent() {
       </main>
 
       {/* MODAL */}
-      {modal.open && (
+      {modal.open && modal.type !== 'view' && (
         <Modal onClose={()=>setModal({open:false,type:null,data:null})}>
           {modal.type === 'student' && (
             <StudentForm 
@@ -504,186 +483,18 @@ function AppContent() {
             />
           )}
 
-          {modal.type === 'view' && (
-            <div className="space-y-6">
-              <div className="flex gap-6 items-start">
-                <div className="flex-1 bg-white p-6 rounded-xl border">
-                  <h3 className="text-lg font-bold mb-4">Ficha de Matrícula</h3>
-
-                  <div className="grid grid-cols-3 gap-4">
-                    <div><p className="text-xs text-slate-500 mb-1">Nome do aluno</p><div className="border rounded-lg p-3 font-semibold">{modal.data?.name}</div></div>
-                    <div><p className="text-xs text-slate-500 mb-1">CPF</p><div className="border rounded-lg p-3">{modal.data?.cpf}</div></div>
-
-                    <div>
-                      <p className="text-xs text-slate-500 mb-1">Contato</p>
-                      <div className="border rounded-lg p-3">{modal.data?.contact}</div>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-slate-500 mb-1">Curso</p>
-                      <div className="border rounded-lg p-3">{modal.data?.course}</div>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-slate-500 mb-1">Professor</p>
-                      <div className="border rounded-lg p-3">{nomeProfessorModal}</div>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-slate-500 mb-1">Mensalidade</p>
-                      <div className="border rounded-lg p-3 font-semibold">R$ {Number(modal.data?.fee||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}</div>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-slate-500 mb-1">Parcelas</p>
-                      <div className="border rounded-lg p-3">{modal.data?.installments || 12}</div>
-                    </div>
-
-                    <div><p className="text-xs text-slate-500 mb-1">Data de início</p><div className="border rounded-lg p-3">{modal.data?.startDate}</div></div>
-                    <div><p className="text-xs text-slate-500 mb-1">Status</p><div className="border rounded-lg p-3">{modal.data?.status}</div></div>
-                    <div className="col-span-3"><p className="text-xs text-slate-500 mb-1">Endereço</p><div className="border rounded-lg p-3">{[modal.data?.address, modal.data?.cep && `CEP ${modal.data.cep}`].filter(Boolean).join(' · ') || '—'}</div></div>
-                    <FamiliaAluno aluno={modal.data} />
-
-                    <div className="col-span-3">
-                      <p className="text-xs text-slate-500 mb-1">Turma</p>
-                      {modal.data?.turmaInfo ? (
-                        <div className="border rounded-lg p-3 flex items-center justify-between bg-[#f0f2f7]">
-                          <div>
-                            <span className="font-semibold text-accent">{modal.data.turmaInfo.nome || modal.data.turmaInfo.name || '—'}</span>
-                            {modal.data.turmaInfo.professor && (
-                              <span className="text-xs text-slate-400 ml-2">• Prof. {modal.data.turmaInfo.professor}</span>
-                            )}
-                            {modal.data.turmaInfo.horario && (
-                              <span className="text-xs text-slate-400 ml-2">• {modal.data.turmaInfo.horario}</span>
-                            )}
-                          </div>
-                          <button
-                            onClick={() => { setModal({open:false,type:null,data:null}); setPage('turmas'); }}
-                            className="text-xs text-accent hover:underline font-semibold ml-4 flex-shrink-0"
-                          >
-                            Ver turma →
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="border rounded-lg p-3 text-slate-400 text-xs">Nenhuma turma atribuída</div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="w-56 flex-shrink-0 text-center">
-                  <img src="https://www.speakupcataguases.com/wp-content/uploads/2026/02/logo-speakup-azul.png" alt="Logo" className="w-full mb-4" />
-                  <div className="bg-white p-4 rounded-xl border">
-                    <p className="text-xs text-slate-400">Mensalidade</p>
-                    <p className="font-bold">R$ {Number(modal.data?.fee||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}</p>
-                    <p className="text-xs text-slate-400 mt-2">Parcelas: {modal.data?.installments || 12}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Full payments history */}
-              <div className="bg-white p-4 rounded-xl border">
-                <h4 className="font-bold mb-3">Histórico de Pagamentos</h4>
-                <p className="text-xs text-slate-400 mb-4">Listando todas as parcelas registradas para este aluno.</p>
-
-                <table className="w-full">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      <th className="px-4 py-2 text-left text-xs">#</th>
-                      <th className="px-4 py-2 text-left text-xs">Vencimento</th>
-                      <th className="px-4 py-2 text-left text-xs">Valor</th>
-                      <th className="px-4 py-2 text-left text-xs">Status</th>
-                      <th className="px-4 py-2 text-left text-xs">Mês/Ano</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {payments.filter(p => p.studentId === modal.data?.id)
-                      .sort((a,b)=> (a.year - b.year) || (a.installmentNum - b.installmentNum))
-                      .map(p => (
-                        <tr key={p.id} className="border-t">
-                          <td className="px-4 py-2">{p.installmentNum}</td>
-                          <td className="px-4 py-2">{p.dueDate ? formatDate(p.dueDate) : '-'}</td>
-                          <td className="px-4 py-2">R$ {Number(p.valuePlanned||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
-                          <td className="px-4 py-2">
-                            <span className={`px-2 py-1 rounded-full text-xs ${p.status === 'Pago' ? 'bg-emerald-100 text-emerald-700' : p.status === 'cancelada' ? 'bg-slate-200 text-slate-600 line-through' : (new Date(p.dueDate) < new Date() ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700')}`}>
-                              {p.status}
-                            </span>
-                          </td>
-                          <td className="px-4 py-2">{p.month}/{p.year}</td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="flex justify-end gap-2 items-center flex-wrap">
-                {/* Badge status do contrato */}
-                {modalContratoStatus === 'loading' && (
-                  <span className="text-xs text-slate-400 mr-auto">Verificando contrato...</span>
-                )}
-                {modalContratoStatus && modalContratoStatus !== 'loading' && (
-                  <span className={`mr-auto text-xs font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5 ${
-                    modalContratoStatus.assinado
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : modalContratoStatus.enviadoEm
-                        ? 'bg-amber-100 text-amber-700'
-                        : 'bg-slate-100 text-slate-500'
-                  }`}>
-                    {modalContratoStatus.assinado ? (
-                      <>✓ Contrato assinado em {modalContratoStatus.timestamp} por {modalContratoStatus.nome}</>
-                    ) : modalContratoStatus.enviadoEm ? (
-                      <>⏳ Link enviado em {new Date(modalContratoStatus.enviadoEm).toLocaleDateString('pt-BR')} — aguardando assinatura</>
-                    ) : (
-                      <>— Contrato não enviado</>
-                    )}
-                  </span>
-                )}
-                <button onClick={printFicha} className="px-4 py-2 rounded bg-accent text-white">Imprimir ficha</button>
-                <button
-                  onClick={async () => {
-                    if (modal.data?.id) {
-                      const link = `${window.location.origin}/contrato/${modal.data.id}`;
-                      navigator.clipboard.writeText(link).then(() => toastMsg('Link do contrato copiado!'));
-                      const enviadoEm = new Date().toISOString();
-                      try {
-                        await updateDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'students', modal.data.id), { contratoEnviadoEm: enviadoEm });
-                        setModalContratoStatus(prev => prev?.assinado ? prev : { assinado: false, enviadoEm });
-                      } catch (e) {
-                        console.error('[App] Erro ao registrar envio do contrato:', e);
-                        toastMsg('Erro ao salvar data de envio do contrato.');
-                      }
-                    }
-                  }}
-                  className="px-4 py-2 rounded bg-slate-200 text-slate-700 hover:bg-slate-300"
-                >
-                  Copiar link contrato
-                </button>
-                <button
-                  onClick={() => {
-                    if (modal.data?.id) {
-                      navigate(`/contrato/${modal.data.id}`);
-                    } else {
-                      alert('ID do aluno não encontrado.');
-                    }
-                  }}
-                  className="px-4 py-2 rounded bg-amber-500 text-white"
-                >
-                  Gerar contrato
-                </button>
-                {modal.data?.id && (
-                  <button
-                    onClick={() => setCertificadoAluno({ aluno: modal.data, turma: modal.data.turmaInfo || null })}
-                    className="px-4 py-2 rounded bg-emerald-600 text-white hover:bg-emerald-700 inline-flex items-center gap-1.5"
-                  >
-                    <Award size={15} /> Emitir certificado
-                  </button>
-                )}
-                <button onClick={()=>setModal({open:false,type:null,data:null})} className="px-4 py-2 rounded bg-slate-100">Fechar</button>
-              </div>
-            </div>
-          )}
 
         </Modal>
+      )}
+
+      {modal.open && modal.type === 'view' && modal.data && (
+        <FichaAluno
+          aluno={modal.data}
+          onClose={() => setModal({ open: false, type: null, data: null })}
+          onImprimir={printFicha}
+          onCertificado={() => setCertificadoAluno({ aluno: modal.data, turma: modal.data.turmaInfo || null })}
+          onVerTurma={() => { setModal({ open: false, type: null, data: null }); setPage('turmas'); }}
+        />
       )}
 
       {certificadoAluno && (

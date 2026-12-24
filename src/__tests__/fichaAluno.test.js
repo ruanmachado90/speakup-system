@@ -35,6 +35,7 @@ describe('situacaoParcela', () => {
   it('pago, cancelado, vencido pela data e pendente', () => {
     expect(situacaoParcela({ status: 'Pago', dueDate: '2026-01-10' }, '2026-11-24')).toBe('Pago');
     expect(situacaoParcela({ status: 'Cancelado' }, '2026-11-24')).toBe('Cancelado');
+    expect(situacaoParcela({ status: 'cancelada', dueDate: '2026-01-10' }, '2026-11-24')).toBe('Cancelado');
     expect(situacaoParcela({ status: 'Pendente', dueDate: '2026-11-10' }, '2026-11-24')).toBe('Vencido');
     expect(situacaoParcela({ status: 'Atrasado', dueDate: '2026-12-10' }, '2026-11-24')).toBe('Vencido');
     expect(situacaoParcela({ status: 'Pendente', dueDate: '2026-12-10' }, '2026-11-24')).toBe('Pendente');

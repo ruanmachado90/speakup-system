@@ -39,7 +39,8 @@ const referencia = (p) => {
 export const situacaoParcela = (p, hojeIso) => {
   const s = String(p?.status || '').toLowerCase();
   if (s === 'pago') return 'Pago';
-  if (s === 'cancelado') return 'Cancelado';
+  // O sistema grava 'cancelada' (renovação, cancelamento de matrícula).
+  if (s === 'cancelado' || s === 'cancelada') return 'Cancelado';
   const venc = typeof p?.dueDate === 'string' ? p.dueDate.slice(0, 10) : '';
   if (s === 'atrasado' || (venc && venc < hojeIso)) return 'Vencido';
   return 'Pendente';

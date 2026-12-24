@@ -1,6 +1,6 @@
 {
   "hex": {
-    "src/App.jsx": 3,
+    "src/App.jsx": 2,
     "src/components/aulas/DiarioDeClasse.jsx": 11,
     "src/components/auth/RequireAuth.jsx": 1,
     "src/components/charts/ExpenseEvolutionChart.jsx": 7,
@@ -46,9 +46,8 @@
     "src/utils/timbre.js": 9
   },
   "linhas": {
-    "src/App.jsx": 769,
     "src/pages/AIManager.jsx": 638,
-    "src/pages/Finance.jsx": 979,
+    "src/pages/Finance.jsx": 935,
     "src/pages/ProfessorDashboard.jsx": 1757,
     "src/pages/Students.jsx": 1020,
     "src/pages/Turmas.jsx": 694,

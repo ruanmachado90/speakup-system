@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
-import { Settings2, Info, Download, LayoutList, BookOpen, AlertTriangle } from 'lucide-react';
+import { Settings2, Info, Download, LayoutList, BookOpen, AlertTriangle, Archive } from 'lucide-react';
 import { db } from '../firebase';
 import { KPI } from '../components';
 import { useData } from '../context/DataContext';
@@ -14,6 +14,7 @@ import TabelaRenovacao from '../components/renovacao/TabelaRenovacao';
 import ConfigCampanhaModal from '../components/renovacao/ConfigCampanhaModal';
 import { useAcoesRenovacao } from '../components/renovacao/useAcoesRenovacao';
 import ComoFunciona from '../components/renovacao/ComoFunciona';
+import FechamentoAno from '../components/renovacao/FechamentoAno';
 
 const ANO = CAMPANHA_PADRAO_2027.anoLetivo;
 const CHAVE_SELECAO = `renovacao-selecao-${ANO}`;
@@ -21,6 +22,7 @@ const CHAVE_ABA = 'renovacao-aba';
 const ABAS = [
   { id: 'painel', rotulo: 'Painel', icone: <LayoutList size={16} aria-hidden="true" /> },
   { id: 'como-funciona', rotulo: 'Como funciona', icone: <BookOpen size={16} aria-hidden="true" /> },
+  { id: 'fechamento', rotulo: `Fechamento ${ANO - 1}`, icone: <Archive size={16} aria-hidden="true" /> },
 ];
 const dataBR = (iso) => (iso ? iso.split('-').reverse().join('/') : null);
 const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -180,6 +182,12 @@ export default function Renovacao() {
       {aba === 'como-funciona' && (
         <div role="tabpanel" id="painel-como-funciona" aria-labelledby="aba-como-funciona">
           <ComoFunciona campanha={campanha} onMarcarItem={marcarItemGuia} quem={quem} />
+        </div>
+      )}
+
+      {aba === 'fechamento' && (
+        <div role="tabpanel" id="painel-fechamento" aria-labelledby="aba-fechamento">
+          <FechamentoAno ano={ANO - 1} convites={renovacoes.convites || []} quem={quem} />
         </div>
       )}
 

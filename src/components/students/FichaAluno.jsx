@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import {
-  X, Printer, FileSignature, Link2, Award, Pencil, User, Users, MapPin, BookOpen, Wallet,
+  X, Printer, FileSignature, Link2, Award, Pencil, User, Users, MapPin, BookOpen, Wallet, History,
   CheckCircle2, Clock, AlertTriangle, ArrowRight,
 } from 'lucide-react';
 import { db } from '../../firebase';
@@ -78,6 +78,40 @@ function Numero({ rotulo, valor, detalhe, tom = 'neutro' }) {
       <p className={`mt-1 font-display text-su-lg font-bold tabular-nums leading-su-tight ${cor}`}>{valor}</p>
       {detalhe && <p className="mt-0.5 text-su-xs text-content-muted">{detalhe}</p>}
     </div>
+  );
+}
+
+const RENOVACAO = {
+  efetivada: 'Renovou', respondida: 'Respondeu', aguardando_regularizacao: 'Aguardando regularização', nao_renovara: 'Não renovou',
+  expirada: 'Não respondeu', gerada: 'Não respondeu', enviada: 'Não respondeu', aberta: 'Não respondeu', cancelada: 'Cancelada', sem_convite: 'Sem convite',
+};
+
+/** Anos fechados (historicoAnual, etapa 6), do mais recente ao mais antigo. */
+function HistoricoAnual({ historico }) {
+  const anos = Object.values(historico || {}).filter((h) => h?.ano).sort((a, b) => b.ano - a.ano);
+  if (!anos.length) return null;
+  return (
+    <Secao icone={History} titulo="Histórico">
+      <ul className="space-y-3">
+        {anos.map((h) => (
+          <li key={h.ano} className="rounded-su-md border border-subtle p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-display text-su-base font-bold tabular-nums text-content-strong">{h.ano}</span>
+              <Selo className={h.situacao === 'cancelou' ? 'bg-surface-sunken text-content-muted' : 'bg-success-bg text-success-fg'}>{h.situacao === 'cancelou' ? 'Cancelou' : 'Concluiu'}</Selo>
+              <span className="ml-auto text-su-xs text-content-muted">Renovação {h.ano + 1}: {RENOVACAO[h.renovacao] || h.renovacao}</span>
+            </div>
+            <div className="mt-3"><Campos itens={[
+              ['Turma', (h.turmas || []).map((t) => [t.nome, t.professor && `Prof. ${t.professor}`, t.book !== '' && t.book != null && `Book ${t.book}`, t.nivel].filter(Boolean).join(' · ')).join(' | ') || 'Sem turma', true],
+              ['Frequência', h.frequencia ? `${h.frequencia.percentual}% (${h.frequencia.presencas} de ${h.frequencia.aulasDadas} aulas)` : ''],
+              ['Notas', Object.entries(h.notas || {}).sort().map(([s, n]) => `${s.slice(-1)}º sem.: ${n.media} (${n.conceito})`).join(' · ')],
+              ['Mensalidade', h.mensalidadeCentavos ? brl(h.mensalidadeCentavos / 100) : ''],
+              ['Parcelas', h.financeiro?.parcelas ? `${h.financeiro.pagas} de ${h.financeiro.parcelas} pagas${h.financeiro.emAberto ? ` · ${h.financeiro.emAberto} em aberto (${brl(h.financeiro.valorEmAbertoCentavos / 100)})` : ''}` : ''],
+              (h.certificados || []).length ? ['Certificados', h.certificados.join(', '), true] : null,
+            ]} /></div>
+          </li>
+        ))}
+      </ul>
+    </Secao>
   );
 }
 
@@ -242,6 +276,8 @@ export default function FichaAluno({ aluno: inicial, onClose, onImprimir, onCert
           </div>
 
           <FamiliaAluno aluno={aluno} />
+
+          <HistoricoAnual historico={aluno.historicoAnual} />
 
           <Secao
             icone={Wallet}

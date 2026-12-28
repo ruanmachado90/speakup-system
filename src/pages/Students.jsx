@@ -234,7 +234,7 @@ export const Students = ({
 
   // Função para imprimir lista de alunos ativos
   const printActiveStudents = () => {
-    const activeStudentsList = filteredStudents.filter(s => s.status !== 'cancelado');
+    const activeStudentsList = filteredStudents.filter(s => !s._isPreCad && s.status !== 'cancelado');
     
     const html = `
       <!DOCTYPE html>
@@ -709,7 +709,7 @@ export const Students = ({
             </td>
             <td key="course" className="px-6 py-3 text-xs text-slate-300">—</td>
             <td key="teacher" className="px-6 py-3 text-xs text-slate-300">—</td>
-            <td key="mensalidade" className="px-6 py-3 text-xs text-slate-300">—</td>
+            <td key="mensalidade" className="px-6 py-3 text-xs text-slate-400" title="Forma de pagamento escolhida">{s.formaPagamento || "—"}</td>
             <td key="vencimento" className="px-6 py-3 text-xs text-slate-400">{s.diaVencimento ? `Dia ${s.diaVencimento}` : '—'}</td>
             <td key="freq" className="px-6 py-3 text-xs text-slate-300">—</td>
             <td key="contrato" className="px-6 py-3 text-xs text-slate-300">—</td>

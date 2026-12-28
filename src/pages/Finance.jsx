@@ -16,6 +16,8 @@ import { APP_ID } from '../utils/constants';
 import { FILTROS_CONTRATO, filtrarPorContrato, seloDoContrato } from '../utils/contratoParcela';
 import { cobrancaWhatsApp, pagadorDaParcela } from '../utils/mensagemCobranca';
 import { parcelaEmAberto } from '../utils/mensalidade';
+import { filtrarPorBusca } from '../utils/buscaValor';
+import AvisoBuscaValor from '../components/AvisoBuscaValor';
 
 // Constants
 const MONTHS = Array.from({ length: 12 }, (_, i) => ({
@@ -191,14 +193,10 @@ const Finance = ({
     let payments = filteredPayments;
     
     // Apply search filter
-    if (searchTerm) {
-      const searchLower = searchTerm.toLowerCase();
-      payments = payments.filter(payment => {
-        const { name, responsible } = getStudentInfo(payment, students);
-        return name.toLowerCase().includes(searchLower) || 
-               responsible.toLowerCase().includes(searchLower);
-      });
-    }
+    payments = filtrarPorBusca(payments, searchTerm, (payment, termo) => { // número = valor da mensalidade
+      const { name, responsible } = getStudentInfo(payment, students);
+      return name.toLowerCase().includes(termo) || responsible.toLowerCase().includes(termo);
+    });
     
     // Apply sorting
     if (sortField) {
@@ -775,11 +773,11 @@ const Finance = ({
         </Card>
 
         {/* Search Bar */}
-        <div className="relative mb-6">
+        <div className="mb-6"><div className="relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" size={18} />
           <input
             type="text"
-            placeholder="Buscar por aluno ou responsável..."
+            placeholder="Buscar por aluno, responsável ou valor (ex: 320)..."
             className="w-full pl-10 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent transition-all"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
@@ -793,6 +791,8 @@ const Finance = ({
               <X size={18} />
             </button>
           )}
+        </div>
+        <AvisoBuscaValor termo={searchTerm} total={processedPayments.length} periodo={`${MONTHS[filterMonth].label}/${filterYear}`} />
         </div>
 
         {/* Payment Table */}

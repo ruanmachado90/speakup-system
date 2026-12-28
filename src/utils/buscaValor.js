@@ -17,3 +17,13 @@ export function valorDaBusca(termo) {
 export function mesmoValor(a, b) {
   return Math.round(Number(a || 0) * 100) === Math.round(Number(b || 0) * 100);
 }
+
+// Filtro da busca do Financeiro. Número → valor da mensalidade (valuePlanned);
+// texto → combinaTexto(parcela, termoEmMinúsculas); vazio → tudo.
+export function filtrarPorBusca(parcelas, termo, combinaTexto) {
+  const valor = valorDaBusca(termo);
+  if (valor !== null) return parcelas.filter(p => mesmoValor(p.valuePlanned, valor));
+  if (!termo || !String(termo).trim()) return parcelas;
+  const t = String(termo).toLowerCase();
+  return parcelas.filter(p => combinaTexto(p, t));
+}

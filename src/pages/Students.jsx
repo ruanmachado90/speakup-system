@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useProfessores } from '../hooks/useProfessores';
 import { Search, Edit, X, FileText, CheckSquare, Square, Trash2, ArrowUpDown, School, Printer, UserCheck, UserX, Users, FileCheck, FileClock, FileMinus, GraduationCap, Loader2, RotateCcw, CheckCircle, Clock, Award } from 'lucide-react';
 import { db } from '../firebase';
-import { doc, collection, getDoc, setDoc, getDocs, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { Card, Table, KPI } from '../components';
 import { APP_ID } from '../utils/constants';
 import { formatDate } from '../utils/formatters';
@@ -19,7 +19,6 @@ import { colocarAlunoNaTurma } from '../utils/handlersTurmas';
 import LimparCanceladosBotao from '../components/students/LimparCanceladosBotao';
 import { alunosComMesmoCpf, turmasDoAluno, paraISODia } from '../utils/matricula';
 import InserirEmTurmaModal from '../components/students/InserirEmTurmaModal';
-import BoletimModal from '../components/students/BoletimModal';
 import EmitirCertificadoModal from '../components/students/EmitirCertificadoModal';
 import ContratoDoAno, { ANO_RENOVACAO } from '../components/students/ContratoDoAno';
 
@@ -40,9 +39,6 @@ export const Students = ({
   const { confirmState, requestConfirm, handleConfirm, handleCancel } = useConfirm();
 
   const [selectedStudents, setSelectedStudents] = useState([]);
-  const [boletimAluno, setBoletimAluno] = useState(null);
-  const [boletimData, setBoletimData] = useState({ turma: '', nivel: '', dia: '', horario: '' });
-  const [loadingBoletim, setLoadingBoletim] = useState(false);
   const [generatingBoletimId, setGeneratingBoletimId] = useState(null);
   const [aulasData, setAulasData] = useState([]);
   const [contratosAssinados, setContratosAssinados] = useState({}); // { [studentId]: { nome, timestamp } }
@@ -119,28 +115,6 @@ export const Students = ({
         toastMsg('Erro ao carregar status dos contratos.');
       });
   }, []);
-    // Carregar dados do boletim ao abrir modal
-    useEffect(() => {
-      if (boletimAluno) {
-        setLoadingBoletim(true);
-        const boletimRef = doc(collection(doc(db, 'students', boletimAluno.id), 'boletins'), 'ficha');
-        getDoc(boletimRef).then((snap) => {
-          if (snap.exists()) {
-            setBoletimData(snap.data());
-          } else {
-            setBoletimData({ turma: '', nivel: '', dia: '', horario: '' });
-          }
-          setLoadingBoletim(false);
-        });
-      }
-    }, [boletimAluno]);
-    // Salvar dados do boletim
-    const handleSaveBoletim = async () => {
-      if (!boletimAluno) return;
-      const boletimRef = doc(collection(doc(db, 'students', boletimAluno.id), 'boletins'), 'ficha');
-      await setDoc(boletimRef, boletimData);
-      toastMsg('Boletim salvo com sucesso!');
-    };
 
   const gerarBoletim = (student) => {
     const turmaInfo = alunoTurmaMap.get(student.id);
@@ -324,7 +298,7 @@ export const Students = ({
               <tr>
                 <td class="student-name">${escaparHtml(student.name || '-')}</td>
                 <td class="responsible">${escaparHtml(student.responsibleName || '-')}</td>
-                <td class="mensalidade">R$ ${Number(student.monthlyFee || 0).toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
+                <td class="mensalidade">R$ ${Number(student.fee || 0).toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -376,13 +350,9 @@ export const Students = ({
     );
   };
 
+  // Só quem está na tela (filtros + busca); pré-cadastro não entra em lote.
   const toggleAll = () => {
-    const filteredStudents = students.filter(s => s.name?.toLowerCase().includes(searchTerm.toLowerCase()));
-    if (selectedStudents.length === filteredStudents.length) {
-      setSelectedStudents([]);
-    } else {
-      setSelectedStudents(filteredStudents.map(s => s.id));
-    }
+    setSelectedStudents(todosVisiveisSelecionados ? [] : idsVisiveis);
   };
 
   const handleBulkDelete = async () => {
@@ -402,11 +372,6 @@ export const Students = ({
       ? `${selectedStudents.length - falhas} removido(s), ${falhas} com erro`
       : `${selectedStudents.length} aluno(s) removido(s); parcelas preservadas`);
     setSelectedStudents([]);
-  };
-
-  const handleBulkPayment = () => {
-    if (selectedStudents.length === 0) return;
-    setModal({ open: true, type: 'bulk-payment', data: { studentIds: selectedStudents } });
   };
 
   const handleBulkCancel = () => {
@@ -463,6 +428,11 @@ export const Students = ({
 
     return [...preCadItems, ...studentItems];
   }, [students, preCadastros, searchTerm, statusFilter, contratoFilter, teacherFilter, sortOrder, alunosEmTurma, contratosAssinados]);
+
+  const idsVisiveis = useMemo(() => filteredStudents.filter(s => !s._isPreCad).map(s => s.id), [filteredStudents]);
+  const todosVisiveisSelecionados = idsVisiveis.length > 0 && idsVisiveis.every(id => selectedStudents.includes(id));
+  // Mudou filtro ou busca: a seleção some, pra ação em lote nunca pegar quem saiu da tela.
+  useEffect(() => { setSelectedStudents([]); }, [searchTerm, statusFilter, contratoFilter, teacherFilter]);
 
   // Calcular estatísticas do professor baseado em pagamentos do período (igual ao Dashboard)
   const teacherFilteredStats = useMemo(() => {
@@ -530,7 +500,7 @@ export const Students = ({
                 <span className="text-gray-700">
                   <strong className="text-accent text-xl">{teacherFilteredStats.count}</strong> aluno{teacherFilteredStats.count !== 1 ? 's' : ''} com pagamento{teacherFilteredStats.count !== 1 ? 's' : ''} no período
                 </span>
-                <span className="text-gray-400">"¢</span>
+                <span className="text-gray-400">·</span>
                 <span className="text-gray-700">
                   Receita Prevista: <strong className="text-emerald-600">
                     {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(teacherFilteredStats.revenue)}
@@ -667,12 +637,6 @@ export const Students = ({
           {selectedStudents.length > 0 && (
             <>
               <button 
-                onClick={handleBulkPayment}
-                className="bg-accent text-white px-4 py-2 rounded-full font-bold flex gap-2 items-center hover:bg-blue-700"
-              >
-                Dar Baixa ({selectedStudents.length})
-              </button>
-              <button 
                 onClick={handleBulkCancel}
                 className="bg-red-500 text-white px-4 py-2 rounded-full font-bold flex gap-2 items-center hover:bg-red-600"
               >
@@ -715,7 +679,7 @@ export const Students = ({
       <Table
         header={[
           <button key="select-all" onClick={toggleAll} className="flex items-center">
-            {selectedStudents.length === filteredStudents.length && filteredStudents.length > 0 ? 
+            {todosVisiveisSelecionados ? 
               <CheckSquare size={18}/> : <Square size={18}/>
             }
           </button>,
@@ -743,12 +707,12 @@ export const Students = ({
               <div className="text-xs">{s.celular}</div>
               {s.email && <div className="text-[10px] text-slate-400 mt-0.5">{s.email}</div>}
             </td>
-            <td key="course" className="px-6 py-3 text-xs text-slate-400">{s.formaPagamento || '"”'}</td>
-            <td key="teacher" className="px-6 py-3 text-xs text-slate-300">"”</td>
-            <td key="mensalidade" className="px-6 py-3 text-xs text-slate-300">"”</td>
-            <td key="vencimento" className="px-6 py-3 text-xs text-slate-400">{s.diaVencimento ? `Dia ${s.diaVencimento}` : '"”'}</td>
-            <td key="freq" className="px-6 py-3 text-xs text-slate-300">"”</td>
-            <td key="contrato" className="px-6 py-3 text-xs text-slate-300">"”</td>
+            <td key="course" className="px-6 py-3 text-xs text-slate-300">—</td>
+            <td key="teacher" className="px-6 py-3 text-xs text-slate-300">—</td>
+            <td key="mensalidade" className="px-6 py-3 text-xs text-slate-300">—</td>
+            <td key="vencimento" className="px-6 py-3 text-xs text-slate-400">{s.diaVencimento ? `Dia ${s.diaVencimento}` : '—'}</td>
+            <td key="freq" className="px-6 py-3 text-xs text-slate-300">—</td>
+            <td key="contrato" className="px-6 py-3 text-xs text-slate-300">—</td>
             <td key="actions" className="px-6 py-3">
               <button
                 onClick={() => setConfirmarMatricula(s)}
@@ -819,7 +783,7 @@ export const Students = ({
                 const aulasAluno = aulasData.filter(a =>
                   (a.chamadas || []).some(c => c.alunoId === s.id)
                 );
-                if (!aulasAluno.length) return <span className="text-gray-400">"”</span>;
+                if (!aulasAluno.length) return <span className="text-gray-400">—</span>;
                 const presencas = aulasAluno.filter(a =>
                   (a.chamadas || []).find(c => c.alunoId === s.id)?.status === 'presente'
                 ).length;
@@ -829,7 +793,7 @@ export const Students = ({
                   <button
                     onClick={() => setFreqAluno({ aluno: s, turma: alunoTurmaMap.get(s.id) || null })}
                     className={`font-semibold ${cls} underline-offset-2 hover:underline cursor-pointer bg-transparent border-none p-0`}
-                    title={`${presencas}/${aulasAluno.length} aulas "” clique para ver relatório`}
+                    title={`${presencas}/${aulasAluno.length} aulas — clique para ver relatório`}
                   >
                     {pct}%
                   </button>
@@ -838,7 +802,7 @@ export const Students = ({
             </td>
             <td key="contrato" className="px-6 py-3">
               {s.status === 'cancelado' ? (
-                <span className="text-slate-300">"”</span>
+                <span className="text-slate-300">—</span>
               ) : contratosAssinados[s.id] ? (
                 <span className="flex items-center gap-1 text-emerald-600 text-[10px] font-semibold" title={`Assinado por ${contratosAssinados[s.id].nome} em ${contratosAssinados[s.id].timestamp}`}>
                   <FileCheck size={13}/> Assinado
@@ -863,14 +827,16 @@ export const Students = ({
                 >
                   <Search size={15}/>
                 </button>
-                <button
-                  onClick={() => { setInserirModal(s); setTurmaSelecionada(''); setFiltroTurmaProf(''); setFiltroTurmaDia(''); }}
-                  aria-label="Inserir em turma"
-                  className="p-1.5 rounded-lg hover:bg-orange-50 text-orange-400 hover:text-orange-600 transition-colors"
-                  title="Inserir em turma"
-                >
-                  <Users size={15}/>
-                </button>
+                {s.status !== 'cancelado' && (
+                  <button
+                    onClick={() => { setInserirModal(s); setTurmaSelecionada(''); setFiltroTurmaProf(''); setFiltroTurmaDia(''); }}
+                    aria-label="Inserir em turma"
+                    className="p-1.5 rounded-lg hover:bg-orange-50 text-orange-400 hover:text-orange-600 transition-colors"
+                    title="Inserir em turma"
+                  >
+                    <Users size={15}/>
+                  </button>
+                )}
                 <button
                   onClick={() => gerarBoletim(s)}
                   disabled={generatingBoletimId === s.id}
@@ -934,16 +900,6 @@ export const Students = ({
         setTurmaSelecionada={setTurmaSelecionada}
         onConfirm={handleInserirEmTurma}
         inserindo={inserindo}
-      />
-    )}
-    {boletimAluno && (
-      <BoletimModal
-        aluno={{ ...boletimAluno, teacher: nomeProfessorExibido(boletimAluno) }}
-        boletimData={boletimData}
-        setBoletimData={setBoletimData}
-        loading={loadingBoletim}
-        onSave={handleSaveBoletim}
-        onClose={() => setBoletimAluno(null)}
       />
     )}
       <ConfirmDialog {...confirmState} onConfirm={handleConfirm} onCancel={handleCancel} />

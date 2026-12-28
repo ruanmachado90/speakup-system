@@ -6,8 +6,8 @@ export default function AvisoBuscaValor({ termo, total, periodo }) {
   const valor = valorDaBusca(termo);
   if (valor === null) return null;
   return (
-    <p className="mt-2 text-xs text-slate-500">
-      Mostrando mensalidades de <strong className="text-slate-700">{formatCurrency(valor)}</strong>
+    <p className="mt-2 text-su-xs text-content-muted">
+      Mostrando mensalidades de <strong className="text-content-strong">{formatCurrency(valor)}</strong>
       {' — '}{total} {total === 1 ? 'cobrança' : 'cobranças'} em {periodo}
     </p>
   );

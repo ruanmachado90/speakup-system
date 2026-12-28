@@ -773,7 +773,7 @@ const Finance = ({
         </Card>
 
         {/* Search Bar */}
-        <div className="relative mb-6">
+        <div className="mb-6"><div className="relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" size={18} />
           <input
             type="text"
@@ -791,7 +791,8 @@ const Finance = ({
               <X size={18} />
             </button>
           )}
-          <AvisoBuscaValor termo={searchTerm} total={processedPayments.length} periodo={`${MONTHS[filterMonth].label}/${filterYear}`} />
+        </div>
+        <AvisoBuscaValor termo={searchTerm} total={processedPayments.length} periodo={`${MONTHS[filterMonth].label}/${filterYear}`} />
         </div>
 
         {/* Payment Table */}

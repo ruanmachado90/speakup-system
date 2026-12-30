@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { doc, getDoc, writeBatch, arrayUnion } from 'firebase/firestore';
 import { CalendarCheck, AlertTriangle, CheckCircle2, Search, Eye } from 'lucide-react';
-import { db } from '../../firebase';
+import { db, AMBIENTE } from '../../firebase';
 import { APP_ID } from '../../utils/constants';
 import { useData } from '../../context/DataContext';
 import { useUI } from '../../context/UIContext';
@@ -57,7 +57,8 @@ export default function ViradaAno({ ano, convites = [], quem }) {
   }, [ano]);
 
   const plano = useMemo(() => planejarVirada({ ano, convites, students, payments }), [ano, convites, students, payments]);
-  const liberado = podeAplicarVirada(ano);
+  // No emulador libera antes de 01/01, para testar a gravação; em produção, só no ano novo.
+  const liberado = podeAplicarVirada(ano) || Boolean(AMBIENTE.emulador);
   const porId = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
   const verFicha = (id) => { const s = porId.get(id); if (s) setModal({ open: true, type: 'view', data: s }); };
 

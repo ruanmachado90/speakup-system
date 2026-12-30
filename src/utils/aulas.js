@@ -19,6 +19,25 @@ export function isAulaRealizada(aula) {
   return !aula?.status || aula.status === 'realizada';
 }
 
+/** Ano letivo de hoje (no fuso local): a frequência das telas é sempre a deste ano. */
+export const anoLetivoAtual = (hoje = new Date()) => hoje.getFullYear();
+
+/**
+ * Só as aulas de um ano letivo (pela data da aula). As turmas atravessam os
+ * anos: sem isso, a frequência de 2027 começaria somada à de 2026, que fica
+ * guardada no fechamento do ano.
+ */
+export function aulasDoAno(aulas, ano = anoLetivoAtual()) {
+  const prefixo = `${ano}-`;
+  return (aulas || []).filter((a) => String(a?.data || '').startsWith(prefixo));
+}
+
+/** Anos que têm aula, do mais recente para o mais antigo. */
+export function anosComAula(aulas) {
+  const anos = new Set((aulas || []).map((a) => Number(String(a?.data || '').slice(0, 4))).filter((n) => n > 2000));
+  return [...anos].sort((x, y) => y - x);
+}
+
 /** Filtra só as aulas que entram em cálculo de frequência. */
 export function aulasRealizadas(aulas) {
   return (aulas || []).filter(isAulaRealizada);

@@ -9,6 +9,7 @@ import { formatDate } from '../utils/formatters';
 import { CATEGORIAS, calcularMediaCategoria } from '../hooks/useNotas';
 import { useUI } from '../context/UIContext';
 import { useConfirm } from '../hooks/useConfirm';
+import { aulasDoAno, anoLetivoAtual } from '../utils/aulas';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import FrequenciaAlunoModal from '../components/FrequenciaAlunoModal';
 import { buildBoletimHTML, abrirBoletimEmNovaAba } from '../utils/boletimPagina';
@@ -780,9 +781,7 @@ export const Students = ({
             </td>
             <td key="freq" className="px-6 py-3 text-xs">
               {(() => {
-                const aulasAluno = aulasData.filter(a =>
-                  (a.chamadas || []).some(c => c.alunoId === s.id)
-                );
+                const aulasAluno = aulasDoAno(aulasData).filter(a => (a.chamadas || []).some(c => c.alunoId === s.id));
                 if (!aulasAluno.length) return <span className="text-gray-400">—</span>;
                 const presencas = aulasAluno.filter(a =>
                   (a.chamadas || []).find(c => c.alunoId === s.id)?.status === 'presente'
@@ -793,7 +792,7 @@ export const Students = ({
                   <button
                     onClick={() => setFreqAluno({ aluno: s, turma: alunoTurmaMap.get(s.id) || null })}
                     className={`font-semibold ${cls} underline-offset-2 hover:underline cursor-pointer bg-transparent border-none p-0`}
-                    title={`${presencas}/${aulasAluno.length} aulas — clique para ver relatório`}
+                    title={`${presencas}/${aulasAluno.length} aulas em ${anoLetivoAtual()} — clique para ver relatório`}
                   >
                     {pct}%
                   </button>

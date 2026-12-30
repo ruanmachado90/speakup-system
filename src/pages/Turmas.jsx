@@ -9,7 +9,7 @@ import {
   DEFAULT_MAX_ALUNOS, DEFAULT_TOTAL_AULAS,
 } from '../constants/turmasConfig';
 import { normalizarDias, calcularHorasSemanaisTurma, normalizarString, escapeHtml, gerarNomeTurma } from '../utils/turmas';
-
+import { aulasDoAno, anoLetivoAtual } from '../utils/aulas';
 import { useTurmas } from '../hooks/useTurmas';
 import { useProfessores } from '../hooks/useProfessores';
 import { useConfirm } from '../hooks/useConfirm';
@@ -92,7 +92,7 @@ function gerarDiasAulaMes(turma, mes, ano) {
 
 export default function Turmas({ students }) {
   const alunosProp = students || [];
-  const { turmas, aulas: aulasRegistradas, loading, criarTurma, editarTurma, excluirTurma, verificarDuplicata } = useTurmas();
+  const { turmas, aulas: todasAulas, loading, criarTurma, editarTurma, excluirTurma, verificarDuplicata } = useTurmas(); const aulasRegistradas = aulasDoAno(todasAulas); // contagem e frequência: só o ano atual
   const { professores } = useProfessores();
   const professoresAtivos = useMemo(function() { return professores.filter(function(p) { return p.status !== 'inativo'; }); }, [professores]);
   const { handleError } = useErrorHandler(showToastMsg);
@@ -589,7 +589,7 @@ export default function Turmas({ students }) {
                             <div className="mt-4 border-t border-gray-200 pt-3">
                               <div className="flex items-center justify-between mb-2">
                                 <p className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                                  <BookOpen size={14} className="text-accent" /> Aulas Registradas
+                                  <BookOpen size={14} className="text-accent" /> Aulas registradas em {anoLetivoAtual()}
                                 </p>
                                 <div className="flex items-center gap-2">
                                   <span className="text-sm font-bold text-accent">{aulasRegistradas.filter(function(a) { return a.turmaId === turma.id; }).length}</span>

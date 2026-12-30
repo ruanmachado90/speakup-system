@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { X, CheckCircle, XCircle, AlertCircle, Download, Calendar } from 'lucide-react';
-import { isAulaRealizada } from '../utils/aulas';
+import { isAulaRealizada, aulasDoAno, anosComAula, anoLetivoAtual } from '../utils/aulas';
 import { turmasDoHistorico, MOTIVOS_TURMA } from '../utils/movimentacaoTurma';
 import { escaparHtml as e } from '../utils/escaparHtml';
 
@@ -20,14 +20,14 @@ export default function FrequenciaAlunoModal({ aluno, aulas, turma: turmaAtual, 
   const saida = [...(aluno.historicoTurmas || [])].reverse().find((r) => r.turmaId === turmaId && r.evento === 'saida');
   const nomeAluno = aluno?.nome || aluno?.name || '?';
   const iniciais = nomeAluno.split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
-  const [ano] = semestre ? semestre.split('-') : [new Date().getFullYear().toString()];
+  // A turma atravessa os anos: o relatório mostra um ano por vez (o atual, se tiver aula).
+  const daTurma = useMemo(() => (turma?.id ? (aulas ?? []).filter(a => a.turmaId === turma.id && isAulaRealizada(a)) : []), [aulas, turma]);
+  const anos = useMemo(() => anosComAula(daTurma), [daTurma]);
+  const [anoEscolhido, setAnoEscolhido] = useState(() => (semestre ? Number(semestre.split('-')[0]) : null));
+  const anoVisto = anos.includes(anoEscolhido) ? anoEscolhido : anos.includes(anoLetivoAtual()) ? anoLetivoAtual() : (anos[0] ?? anoLetivoAtual());
+  const ano = String(anoVisto);
 
-  const aulasT = useMemo(() => {
-    if (!turma?.id) return [];
-    return (aulas ?? [])
-      .filter(a => a.turmaId === turma.id && isAulaRealizada(a))
-      .sort((a, b) => (a.data || '').localeCompare(b.data || ''));
-  }, [aulas, turma]);
+  const aulasT = useMemo(() => aulasDoAno(daTurma, anoVisto).sort((a, b) => (a.data || '').localeCompare(b.data || '')), [daTurma, anoVisto]);
 
   const stats = useMemo(() => {
     let presencas = 0, faltas = 0, justificadas = 0;
@@ -228,7 +228,7 @@ tr:last-child td{border-bottom:none}
           <div>
             <div style={{ color: 'white', fontWeight: 700, fontSize: 15 }}>Relatório de Frequência</div>
             <div style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 }}>
-              {nomeAluno}{turma && opcoes.length < 2 ? ` — ${turma.nome}` : ''}
+              {nomeAluno}{turma && opcoes.length < 2 ? ` — ${turma.nome}` : ''}{anos.length < 2 ? ` · ${ano}` : ''}
             </div>
             {opcoes.length > 1 && (
               <select
@@ -238,6 +238,11 @@ tr:last-child td{border-bottom:none}
                 style={{ marginTop: 6, fontSize: 12, borderRadius: 6, border: 'none', padding: '3px 6px', maxWidth: 360 }}
               >
                 {opcoes.map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
+              </select>
+            )}
+            {anos.length > 1 && (
+              <select value={anoVisto} onChange={(e) => setAnoEscolhido(Number(e.target.value))} aria-label="Ano" className="mt-1.5 ml-2 rounded-md px-1.5 py-0.5 text-xs text-slate-900">
+                {anos.map((a) => <option key={a} value={a}>{a}</option>)}
               </select>
             )}
             {saida && (

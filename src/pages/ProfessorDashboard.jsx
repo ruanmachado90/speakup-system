@@ -33,7 +33,7 @@ import { db, auth } from '../firebase';
 import { APP_ID } from '../utils/constants';
 import { buscarAlunosDasTurmas } from '../utils/buscarAlunos';
 import { normalizeNome } from '../utils/normalizeNome';
-import { dataLocalISO, isAulaRealizada, aulasRealizadas, frequenciaMediaTurma, frequenciaAluno } from '../utils/aulas';
+import { dataLocalISO, isAulaRealizada, aulasRealizadas, frequenciaMediaTurma, frequenciaAluno, aulasDoAno } from '../utils/aulas';
 import { useAulas } from '../hooks/useAulas';
 import { Card, KPI } from '../components';
 import ChamadaForm from '../components/forms/ChamadaForm';
@@ -229,6 +229,7 @@ export default function ProfessorDashboard() {
   // Hook de aulas - lê pelas turmas do professor (robusto a acento/grafia);
   // só a gravação usa o nome canônico, exigido pelas regras do Firestore.
   const { aulas, loading: aulasLoading, error: aulasError, registrarAula, atualizarAula, excluirAula } = useAulas(professorNomeReal, turmas.map(t => t.id));
+  const aulasAno = useMemo(() => aulasDoAno(aulas), [aulas]); // frequência, aulas dadas e ranking: só o ano atual
   // Pendência só se calcula com as aulas carregadas: antes, as turmas chegavam
   // primeiro e, com aulas = [], tudo aparecia "Pendente" (ou para sempre, se a
   // leitura falhasse).
@@ -459,7 +460,7 @@ export default function ProfessorDashboard() {
     }
 
     turmas.forEach(turma => {
-      const aulasT = aulas.filter(a => a.turmaId === turma.id);
+      const aulasT = aulasAno.filter(a => a.turmaId === turma.id);
       const alunos = alunosPorTurma[turma.id] || [];
 
       // 1. Alunos com frequência < 75% (feriado/cancelada/recesso não contam)
@@ -495,7 +496,7 @@ export default function ProfessorDashboard() {
       }
 
       // 3. Aulas pendentes (últimos 14 dias) — só com as aulas carregadas
-      const pendentesRaw = aulasProntas ? datasPendentes(turma, aulasT, hojeISO) : [];
+      const pendentesRaw = aulasProntas ? datasPendentes(turma, aulas.filter(a => a.turmaId === turma.id), hojeISO) : [];
       const pendentes = pendentesRaw.map(iso => `${iso.split('-').reverse().join('/')} (${nomeDiaSemana(dataDeISO(iso))})`);
       if (pendentes.length > 0) {
         avisos.push({
@@ -511,7 +512,7 @@ export default function ProfessorDashboard() {
     });
 
     return avisos;
-  }, [turmas, aulas, alunosPorTurma, hojeISO, aulasProntas]);
+  }, [turmas, aulas, aulasAno, alunosPorTurma, hojeISO, aulasProntas]);
 
   if (loading) {
     return (
@@ -1298,7 +1299,7 @@ export default function ProfessorDashboard() {
                   </td>
                 </tr>
               ) : turmasFiltradas.map(turma => {
-                const aulasCount = aulasRealizadas(aulas.filter(a => a.turmaId === turma.id)).length;
+                const aulasCount = aulasRealizadas(aulasAno.filter(a => a.turmaId === turma.id)).length;
                 const aulasPrevistas = turma.totalAulas || 40;
                 const aulasProgress = Math.min(Math.round((aulasCount / aulasPrevistas) * 100), 100);
                 const aulaHojeRegistrada = aulasHoje.some(a => a.turmaId === turma.id);
@@ -1306,7 +1307,7 @@ export default function ProfessorDashboard() {
                 const aulaPendente = aulasProntas && !aulaHojeRegistrada &&
                   datasPendentes(turma, aulas.filter(a => a.turmaId === turma.id), hojeISO).length > 0;
                 const qtdAlunos = contarAlunos(turma, alunosPorTurma);
-                const freqMedia = frequenciaMediaTurma(aulas.filter(a => a.turmaId === turma.id));
+                const freqMedia = frequenciaMediaTurma(aulasAno.filter(a => a.turmaId === turma.id));
 
                 return (
                   <tr key={turma.id} className="hover:bg-slate-50 transition-colors group">
@@ -1411,7 +1412,7 @@ export default function ProfessorDashboard() {
           <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
             <RankingTarefas
               turma={turmaRanking}
-              aulas={aulas}
+              aulas={aulasAno}
               alunos={alunosPorTurma[turmaRanking.id] || []}
               onClose={() => { setShowRankingTarefas(false); setTurmaRanking(null); }}
             />
@@ -1441,7 +1442,7 @@ export default function ProfessorDashboard() {
 
             {/* Stats rápidas */}
             {(() => {
-              const aulasT = aulas.filter(a => a.turmaId === selectedTurma.id);
+              const aulasT = aulasAno.filter(a => a.turmaId === selectedTurma.id);
               const dadas = aulasRealizadas(aulasT).length;
               const previstas = selectedTurma.totalAulas || 40;
               const progresso = Math.min(Math.round((dadas / previstas) * 100), 100);
@@ -1489,7 +1490,7 @@ export default function ProfessorDashboard() {
                 <div className="space-y-2">
                   {(alunosPorTurma[selectedTurma.id] || []).map((aluno) => {
                     // Frequência do aluno nesta turma (ignora feriado/cancelada/recesso)
-                    const pct = frequenciaAluno(aulas.filter(a => a.turmaId === selectedTurma.id), aluno.id);
+                    const pct = frequenciaAluno(aulasAno.filter(a => a.turmaId === selectedTurma.id), aluno.id);
                     const lowFreq = pct !== null && pct < 75;
                     const pctColor = pct === null ? 'text-slate-500' : pct >= 75 ? 'text-emerald-600' : pct >= 50 ? 'text-amber-600' : 'text-red-600';
 
@@ -1688,7 +1689,6 @@ export default function ProfessorDashboard() {
           </div>
         </div>
       )}
-
 
       {/* Modal: Relatório de Frequência do Aluno */}
       {freqAluno && (

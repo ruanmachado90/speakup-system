@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
-import { Settings2, Info, Download, LayoutList, BookOpen, AlertTriangle, Archive } from 'lucide-react';
+import { Settings2, Info, Download, LayoutList, BookOpen, AlertTriangle, Archive, CalendarCheck } from 'lucide-react';
 import { db } from '../firebase';
 import { KPI } from '../components';
 import { useData } from '../context/DataContext';
@@ -15,6 +15,7 @@ import ConfigCampanhaModal from '../components/renovacao/ConfigCampanhaModal';
 import { useAcoesRenovacao } from '../components/renovacao/useAcoesRenovacao';
 import ComoFunciona from '../components/renovacao/ComoFunciona';
 import FechamentoAno from '../components/renovacao/FechamentoAno';
+import ViradaAno from '../components/renovacao/ViradaAno';
 
 const ANO = CAMPANHA_PADRAO_2027.anoLetivo;
 const CHAVE_SELECAO = `renovacao-selecao-${ANO}`;
@@ -23,6 +24,7 @@ const ABAS = [
   { id: 'painel', rotulo: 'Painel', icone: <LayoutList size={16} aria-hidden="true" /> },
   { id: 'como-funciona', rotulo: 'Como funciona', icone: <BookOpen size={16} aria-hidden="true" /> },
   { id: 'fechamento', rotulo: `Fechamento ${ANO - 1}`, icone: <Archive size={16} aria-hidden="true" /> },
+  { id: 'virada', rotulo: `Virada ${ANO}`, icone: <CalendarCheck size={16} aria-hidden="true" /> },
 ];
 const dataBR = (iso) => (iso ? iso.split('-').reverse().join('/') : null);
 const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -188,6 +190,12 @@ export default function Renovacao() {
       {aba === 'fechamento' && (
         <div role="tabpanel" id="painel-fechamento" aria-labelledby="aba-fechamento">
           <FechamentoAno ano={ANO - 1} convites={renovacoes.convites || []} quem={quem} />
+        </div>
+      )}
+
+      {aba === 'virada' && (
+        <div role="tabpanel" id="painel-virada" aria-labelledby="aba-virada">
+          <ViradaAno ano={ANO} convites={renovacoes.convites || []} quem={quem} />
         </div>
       )}
 

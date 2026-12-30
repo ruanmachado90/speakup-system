@@ -12,6 +12,26 @@ import {
 } from './timbre';
 import { escaparHtml } from './escaparHtml';
 
+/** Dia do vencimento sem fuso: "2026-01-10" é dia 10 (new Date() leria 09/01 às 21h em Brasília). */
+export function diaDoVencimento(v) {
+  if (!v) return null;
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return Number(v.slice(8, 10));
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d.getDate();
+}
+
+/**
+ * Valores do contrato sem sufixo (`contratos/{id}`, o primeiro). Depois da
+ * virada do ano, o cadastro já tem o contrato novo; o antigo, já assinado,
+ * continua com os valores guardados na virada (`renovacoes.{ano}.contratoAnterior`).
+ */
+export function alunoNoContratoOriginal(aluno) {
+  const r = Object.entries(aluno?.renovacoes || {})
+    .filter(([, x]) => x?.viradaEm && x.contratoAnterior)
+    .sort(([a], [b]) => Number(a) - Number(b))[0];
+  return r ? { ...aluno, ...r[1].contratoAnterior } : aluno;
+}
+
 const MM_PER_PT = 0.352778;
 
 export const PREAMBULO =
@@ -167,7 +187,7 @@ export async function gerarContratoPDF(aluno, opts = {}) {
   const professor = escapeVazio(a.teacher);
   const mensalidade = `R$ ${Number(a.fee || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
   const parcelas = String(a.installments || 12);
-  const diaVenc = a.dueDate ? new Date(a.dueDate).getDate() : (a.startDate ? new Date(a.startDate).getDate() : '—');
+  const diaVenc = diaDoVencimento(a.dueDate) ?? diaDoVencimento(a.startDate) ?? '—';
   const hoje = new Date().toLocaleDateString('pt-BR');
 
   const setFill = (c) => doc.setFillColor(...hex(c));

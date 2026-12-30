@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ReCAPTCHA from 'react-google-recaptcha';
 import { enviarContratoPorEmail } from '../utils/email';
-import { gerarContratoPDF } from '../utils/contrato';
+import { gerarContratoPDF, diaDoVencimento, alunoNoContratoOriginal } from '../utils/contrato';
 import { escaparHtml } from '../utils/escaparHtml';
 import { useParams } from 'react-router-dom';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -28,7 +28,7 @@ const contratoHtml = (aluno, aceitou, assinatura) => {
   const alunoName = escapeHtml(aluno?.name || '');
   const alunoCourse = escapeHtml(aluno?.course || '-');
   const alunoTeacher = escapeHtml(aluno?.teacher || '-');
-  const vencimento = aluno?.dueDate ? new Date(aluno.dueDate).getDate() : '-';
+  const vencimento = diaDoVencimento(aluno?.dueDate) ?? '-';
   const carimbo = assinatura && assinatura.timestamp
     ? `<div style="margin-top:8px;font-size:11px;color:#64748b;">Assinado digitalmente por: <b>${escapeHtml(assinatura.nome)}</b> (CPF: ${escapeHtml(assinatura.cpf)})<br>Data e hora: ${escapeHtml(assinatura.timestamp)}${assinatura.ip ? `<br>IP: ${escapeHtml(assinatura.ip)}` : ''}</div>`
     : '';
@@ -130,7 +130,9 @@ export default function ContratoAssinatura() {
       getDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'contratos', id)),
     ])
       .then(([snapAluno, snapContrato]) => {
-        if (snapAluno.exists()) setAluno({ id: snapAluno.id, ...snapAluno.data() });
+        const dadosAluno = snapAluno.exists() ? { id: snapAluno.id, ...snapAluno.data() } : null;
+        // Já assinado: mostra os valores daquele contrato, não os do ano novo (virada).
+        if (dadosAluno) setAluno(snapContrato.exists() ? alunoNoContratoOriginal(dadosAluno) : dadosAluno);
         if (snapContrato.exists()) {
           setJaAssinado(true);
           setAssinatura(snapContrato.data());

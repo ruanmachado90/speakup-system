@@ -18,7 +18,7 @@
  */
 
 import { PARAMETROS_PADRAO } from '../config/parametros';
-
+import { feeNoAno } from './feeNoAno'; // mensalidade antes/depois da virada do ano
 const MS_DIA = 86400000;
 
 // ───────────────────────── helpers de data ─────────────────────────
@@ -147,7 +147,7 @@ export function cancelamentosNoMes(students = [], mes, ano) {
 export function mrr(students = [], mes, ano) {
   const ativos = alunosAtivosNoFim(students, mes, ano);
   if (ativos.length === 0) return indisponivel('Nenhum aluno ativo no período');
-  const total = ativos.reduce((s, a) => s + num(a.fee), 0);
+  const total = ativos.reduce((s, a) => s + feeNoAno(a, ano), 0);
   return disponivel(total, { alunos: ativos.length });
 }
 
@@ -206,7 +206,7 @@ export function mensalidadePorCurso(students = [], mes, ano) {
     const chave = (a.course || a.curso || 'Sem curso').trim() || 'Sem curso';
     const atual = mapa.get(chave) || { curso: chave, alunos: 0, mrr: 0 };
     atual.alunos += 1;
-    atual.mrr += num(a.fee);
+    atual.mrr += feeNoAno(a, ano);
     mapa.set(chave, atual);
   }
   return [...mapa.values()]
@@ -399,7 +399,7 @@ export function detalhamentoPorTurma(turmas = [], students = [], mes, ano, param
     const prof = (t.professor || '—').trim();
     const matriculados = alunosAtivosDaTurma(t, ativosById);
     const cap = num(t.maxAlunos);
-    const receita = membrosAtivosDaTurma(t, ativosById).reduce((s, a) => s + num(a.fee), 0);
+    const receita = membrosAtivosDaTurma(t, ativosById).reduce((s, a) => s + feeNoAno(a, ano), 0);
     const custoProf = custoProfessorTurma(t, params);
     return {
       id: t.id,
@@ -430,7 +430,7 @@ export function receitaPorProfessor(students = [], mes, ano) {
     const chave = (a.teacher || 'Sem professor').trim();
     const atual = mapa.get(chave) || { professor: chave, alunos: 0, receita: 0 };
     atual.alunos += 1;
-    atual.receita += num(a.fee);
+    atual.receita += feeNoAno(a, ano);
     mapa.set(chave, atual);
   }
   return [...mapa.values()].sort((x, y) => y.receita - x.receita);

@@ -2,6 +2,9 @@ jest.mock('../firebase', () => ({ db: {}, auth: {} }));
 
 import { planejarVirada, patchDaVirada, contratoNovo, podeAplicarVirada, viradaJaAplicada } from '../utils/viradaAno';
 import { aulasDoAno, anosComAula } from '../utils/aulas';
+import { mrr } from '../utils/reportKPIs';
+import { feeNoAno } from '../utils/feeNoAno';
+import { diaDoVencimento, alunoNoContratoOriginal } from '../utils/contrato';
 
 const convite = (over = {}) => ({
   codigo: 'R1', studentId: 'a1', anoLetivo: 2027, status: 'efetivada',
@@ -112,5 +115,30 @@ describe('frequência por ano', () => {
   });
   test('anosComAula, do mais recente', () => {
     expect(anosComAula(aulas)).toEqual([2027, 2026]);
+  });
+});
+
+describe('depois da virada', () => {
+  const virado = {
+    id: 'a1', status: 'ativo', fee: 308, installments: 12, dueDate: '2027-01-10', createdAt: '2025-02-01',
+    renovacoes: { 2027: { viradaEm: 5, contratoAnterior: { fee: 290, installments: 12, dueDate: '2026-01-05' } } },
+  };
+
+  test('relatório de um mês anterior à virada usa a mensalidade antiga', () => {
+    expect(feeNoAno(virado, 2026)).toBe(290);
+    expect(feeNoAno(virado, 2027)).toBe(308);
+    expect(feeNoAno({ fee: 200 }, 2026)).toBe(200);
+    expect(mrr([virado], 11, 2026).valor).toBe(290);
+  });
+
+  test('contrato já assinado mostra os valores daquele contrato', () => {
+    expect(alunoNoContratoOriginal(virado)).toMatchObject({ fee: 290, dueDate: '2026-01-05', id: 'a1' });
+    expect(alunoNoContratoOriginal({ fee: 200 })).toEqual({ fee: 200 });
+  });
+
+  test('dia do vencimento sem erro de fuso', () => {
+    expect(diaDoVencimento('2026-01-10')).toBe(10);
+    expect(diaDoVencimento('2027-03-05T00:00:00')).toBe(5);
+    expect(diaDoVencimento(null)).toBeNull();
   });
 });

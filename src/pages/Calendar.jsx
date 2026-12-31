@@ -246,7 +246,7 @@ export default function Calendar() {
                       <span className="cl-item-data font-display">{periodo(i)}</span>
                       <span>
                         <span className="block font-semibold text-content-strong">{i.nome}</span>
-                        {i.segmento !== 'todos' && <span className="block text-su-xs font-semibold text-content-muted">{nomeSegmento(i.segmento)}</span>}
+                        {i.segmento !== 'todos' && !i.nome.includes(nomeSegmento(i.segmento)) && <span className="block text-su-xs font-semibold text-content-muted">{nomeSegmento(i.segmento)}</span>}
                         {i.nota && <span className="block text-su-xs text-content-muted">{i.nota}</span>}
                       </span>
                     </li>
@@ -313,7 +313,7 @@ function AnoInteiro({ ano, itens, abrirMes }) {
                   {doMes.map((i, k) => (
                     <li key={k} className={`cl-${i.tipo}`}>
                       <span className="cl-mini-data font-display">{periodo(i)}</span>
-                      <span>{i.nome}{i.segmento !== 'todos' && <em> · {nomeSegmento(i.segmento)}</em>}</span>
+                      <span>{i.nome}{i.segmento !== 'todos' && !i.nome.includes(nomeSegmento(i.segmento)) && <em> · {nomeSegmento(i.segmento)}</em>}</span>
                     </li>
                   ))}
                 </ul>

@@ -40,10 +40,9 @@ const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'S
 const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const ORDEM_TIPOS = ['feriado', 'recesso', 'ferias', 'avaliacao', 'recuperacao', 'evento'];
 const SEM_AULA = ['feriado', 'recesso', 'ferias'];
-const SEGMENTOS = [
-  { id: 'todos', rotulo: 'Todos' },
-  { id: 'kids', rotulo: 'Kids e Teens' },
-  { id: 'adults', rotulo: 'Adults' },
+const VISOES = [
+  { id: 'mes', rotulo: 'Mês' },
+  { id: 'ano', rotulo: 'Ano inteiro' },
 ];
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -60,7 +59,8 @@ export default function Calendar() {
   const hoje = new Date();
   const [ano, setAno] = useState(hoje.getFullYear() < 2027 ? 2027 : hoje.getFullYear());
   const [mes, setMes] = useState(hoje.getFullYear() < 2027 ? 0 : hoje.getMonth());
-  const [segmento, setSegmento] = useState('todos');
+  const [visao, setVisao] = useState('mes');
+  const segmento = 'todos';
   const [diaEscolhido, setDiaEscolhido] = useState(null);
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState('');
@@ -76,12 +76,6 @@ export default function Calendar() {
     return itens.filter((i) => vale(i, segmento) && i.inicio <= fim && i.fim >= ini)
       .sort((a, b) => a.inicio.localeCompare(b.inicio));
   }, [itens, ano, mes, segmento]);
-
-  const contarAulas = (seg) => {
-    let n = 0;
-    for (let d = 1; d <= diasNoMes(ano, mes); d++) if (diaDeAula(itens, dados, iso(ano, mes, d), seg)) n++;
-    return n;
-  };
 
   const irMes = (m) => {
     setDiaEscolhido(null);
@@ -107,11 +101,9 @@ export default function Calendar() {
   const celulas = Array.from({ length: total }, (_, i) => i - primeiro + 1);
 
   const lista = diaEscolhido ? noDia(diaEscolhido) : doMes;
-  const kids = contarAulas('kids');
-  const adults = contarAulas('adults');
 
   return (
-    <div className="space-y-4 calendario-letivo">
+    <div className="calendario-letivo bg-pattern space-y-4 rounded-su-lg p-4 md:p-6">
       {/* Cabeçalho */}
       <section className="cl-hero rounded-su-lg px-6 py-5 text-content-on-dark">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -146,16 +138,23 @@ export default function Calendar() {
         </div>
       )}
 
-      {/* Segmento + meses */}
+      {/* Visão + meses */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="cl-segmentos" role="group" aria-label="Segmento">
-          {SEGMENTOS.map((s) => (
-            <button key={s.id} type="button" aria-pressed={segmento === s.id}
-              onClick={() => { setSegmento(s.id); setDiaEscolhido(null); }}>{s.rotulo}</button>
+        <div className="cl-segmentos" role="group" aria-label="Visualização">
+          {VISOES.map((v) => (
+            <button key={v.id} type="button" aria-pressed={visao === v.id}
+              onClick={() => { setVisao(v.id); setDiaEscolhido(null); }}>{v.rotulo}</button>
           ))}
         </div>
-        <span className="text-su-sm text-content-muted">Clique num dia para ver o que acontece nele.</span>
+        <span className="text-su-sm text-content-muted">K/T = só Kids e Teens · A = só Adults. Clique num dia para ver o que acontece nele.</span>
       </div>
+
+      {visao === 'ano' && !loading && (
+        <AnoInteiro ano={ano} itens={itens} abrirMes={(m) => { setVisao('mes'); irMes(m); }} />
+      )}
+
+      {visao === 'mes' && (
+      <>
       <nav className="cl-meses" aria-label={`Meses de ${ano}`}>
         {MESES_CURTOS.map((m, i) => (
           <button key={m} type="button" aria-current={i === mes} onClick={() => irMes(i)}>{m}</button>
@@ -183,7 +182,7 @@ export default function Calendar() {
         {loading ? (
           <div className="flex items-center gap-2 py-16 text-content-muted"><Loader2 size={18} className="animate-spin" /> Carregando calendário…</div>
         ) : (
-          <div className="cl-colunas">
+          <div>
             <div>
               <div className="cl-semana">{DIAS.map((d) => <div key={d}>{d}</div>)}</div>
               <div className="cl-grade">
@@ -195,8 +194,7 @@ export default function Calendar() {
                   const fechado = itensDia
                     .filter((i) => SEM_AULA.includes(i.tipo) && (segmento !== 'todos' || i.segmento === 'todos'))
                     .sort((a, b) => ORDEM_TIPOS.indexOf(a.tipo) - ORDEM_TIPOS.indexOf(b.tipo))[0];
-                  const regular = !itensDia.length && diaDeAula(itens, dados, data, segmento === 'todos' ? 'adults' : segmento);
-                  const classes = ['cl-dia', domingo && 'cl-domingo', fechado && `cl-fechado cl-${fechado.tipo}`, regular && 'cl-regular', data === hojeIso && 'cl-hoje'].filter(Boolean).join(' ');
+                  const classes = ['cl-dia', domingo && 'cl-domingo', fechado && `cl-fechado cl-${fechado.tipo}`, data === hojeIso && 'cl-hoje'].filter(Boolean).join(' ');
                   return (
                     <button key={idx} type="button" className={classes} aria-pressed={diaEscolhido === data}
                       aria-label={`${d} de ${MESES[mes]}${itensDia.length ? `: ${itensDia.map((i) => i.nome).join('; ')}` : ''}`}
@@ -222,24 +220,26 @@ export default function Calendar() {
               </div>
             </div>
 
-            <aside className="cl-agenda">
+            <section className="cl-agenda">
+              <div className="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
               <h4 className="font-display text-su-h4 font-extrabold text-content-strong">
                 {diaEscolhido ? `${dataCurta(diaEscolhido)} · ${DIAS[diaSemana(diaEscolhido)]}` : 'Agenda do mês'}
               </h4>
-              <p className="mb-3 text-su-sm text-content-muted">
+              <p className="text-su-sm text-content-muted">
                 {diaEscolhido
                   ? `Kids e Teens: ${diaDeAula(itens, dados, diaEscolhido, 'kids') ? 'aula' : 'sem aula regular'} · Adults: ${diaDeAula(itens, dados, diaEscolhido, 'adults') ? 'aula' : 'sem aula regular'}`
                   : `${lista.length} ${lista.length === 1 ? 'atividade programada' : 'atividades programadas'}`}
               </p>
               {diaEscolhido && (
-                <button type="button" onClick={() => setDiaEscolhido(null)} className="mb-3 text-su-sm font-semibold text-accent underline">Ver o mês inteiro</button>
+                <button type="button" onClick={() => setDiaEscolhido(null)} className="text-su-sm font-semibold text-accent underline">Ver o mês inteiro</button>
               )}
+              </div>
               {lista.length === 0 ? (
                 <p className="rounded-su-md border border-dashed border-strong px-3 py-4 text-su-sm text-content-muted">
                   {diaEscolhido ? 'Nenhum evento neste dia.' : 'Nenhum evento especial. Aulas de acordo com os horários da turma.'}
                 </p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="cl-lista">
                   {lista.map((i, k) => (
                     <li key={k} className={`cl-item cl-${i.tipo}`}>
                       <span className="cl-item-data font-display">{periodo(i)}</span>
@@ -252,26 +252,13 @@ export default function Calendar() {
                   ))}
                 </ul>
               )}
-            </aside>
+            </section>
           </div>
         )}
 
-        {!loading && dados?.inicioAno && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-subtle pt-3">
-            <div className="flex flex-wrap gap-5">
-              {segmento === 'todos' && kids !== adults ? (
-                <>
-                  <Numero n={kids} rotulo="dias com aula · Kids e Teens" />
-                  <Numero n={adults} rotulo="dias com aula · Adults" />
-                </>
-              ) : (
-                <Numero n={segmento === 'kids' ? kids : adults} rotulo="dias com aula regular (seg–sáb)" />
-              )}
-            </div>
-            <p className="max-w-md text-su-xs text-content-muted">A previsão inclui revisões e avaliações; não inclui domingos, recessos, feriados ou recuperação final. Não equivale à carga de cada turma.</p>
-          </div>
-        )}
       </section>
+      </>
+      )}
       <p className="flex items-center gap-2 text-su-xs text-content-muted">
         <CalendarDays size={14} /> Feriados nacionais: calendário oficial do Governo Federal. Feriados de Cataguases: conforme o calendário letivo aprovado pela direção.
       </p>
@@ -279,11 +266,61 @@ export default function Calendar() {
   );
 }
 
-function Numero({ n, rotulo }) {
+/** Os 12 meses do ano lado a lado, com as datas de cada mês embaixo. */
+function AnoInteiro({ ano, itens, abrirMes }) {
+  const principal = (lista) => {
+    const todos = lista.filter((i) => i.segmento === 'todos');
+    return ORDEM_TIPOS.find((t) => todos.some((i) => i.tipo === t)) || null;
+  };
   return (
-    <div className="flex items-center gap-2">
-      <strong className="font-display text-su-h3 font-extrabold text-accent">{n}</strong>
-      <span className="max-w-[9rem] text-su-xs leading-su-snug text-content-muted">{rotulo}</span>
-    </div>
+    <section className="rounded-su-lg border border-subtle bg-surface-card p-6 shadow-card">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-display text-su-h2 font-extrabold leading-su-tight tracking-su-tight text-content-strong">{ano} inteiro</h3>
+        <div className="cl-legenda !mt-0">
+          {ORDEM_TIPOS.map((t) => <span key={t} className={`cl-${t}`}><i />{TIPOS_CALENDARIO[t]}</span>)}
+        </div>
+      </div>
+      <div className="cl-ano-grade">
+        {MESES.map((nome, m) => {
+          const primeiro = new Date(ano, m, 1).getDay();
+          const n = diasNoMes(ano, m);
+          const total = Math.ceil((primeiro + n) / 7) * 7;
+          const ini = iso(ano, m, 1);
+          const fim = iso(ano, m, n);
+          const doMes = itens.filter((i) => i.inicio <= fim && i.fim >= ini).sort((a, b) => a.inicio.localeCompare(b.inicio));
+          return (
+            <article key={nome} className="cl-mes-mini">
+              <button type="button" className="cl-mes-mini-topo" onClick={() => abrirMes(m)}>
+                <span className="cl-mes-mini-num font-display">{pad(m + 1)}</span>
+                <span className="flex-1 font-display text-su-h4 font-extrabold text-content-strong">{nome}</span>
+                <span className="font-display text-su-sm font-bold text-accent">Ver mês ›</span>
+              </button>
+              <div className="cl-mini-semana">{DIAS.map((d) => <span key={d}>{d[0]}</span>)}</div>
+              <div className="cl-mini-grade">
+                {Array.from({ length: total }, (_, k) => {
+                  const d = k - primeiro + 1;
+                  if (d < 1 || d > n) return <span key={k} className="cl-mini cl-mini-vazio" />;
+                  const data = iso(ano, m, d);
+                  const doDia = itens.filter((i) => i.inicio <= data && i.fim >= data);
+                  const tipo = principal(doDia);
+                  const cls = ['cl-mini', diaSemana(data) === 0 && 'cl-mini-domingo', tipo && `cl-mini-on cl-${tipo}`, !tipo && doDia.length && 'cl-mini-seg'].filter(Boolean).join(' ');
+                  return <span key={k} className={cls} title={`${d} de ${nome}${doDia.length ? `: ${doDia.map((i) => i.nome).join('; ')}` : ''}`}>{d}</span>;
+                })}
+              </div>
+              {doMes.length > 0 && (
+                <ul className="cl-mini-lista">
+                  {doMes.map((i, k) => (
+                    <li key={k} className={`cl-${i.tipo}`}>
+                      <span className="cl-mini-data font-display">{periodo(i)}</span>
+                      <span>{i.nome}{i.segmento !== 'todos' && <em> · {nomeSegmento(i.segmento)}</em>}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
   );
 }

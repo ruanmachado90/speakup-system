@@ -22,15 +22,26 @@ describe('página Calendário (montagem)', () => {
     expect(mockSalvar).toHaveBeenCalledWith(CALENDARIO_2027);
   });
 
-  it('com 2027 gravado, mostra janeiro e a agenda do mês, e filtra por segmento', () => {
+  it('com 2027 gravado, mostra janeiro com a agenda embaixo, e não mostra contagem de dias', () => {
     mockDados = CALENDARIO_2027;
     render(<Calendar />);
     expect(screen.queryByText('Gravar calendário 2027')).toBeNull();
     expect(screen.getAllByText('Inauguração da nova sede').length).toBeGreaterThan(0);
     expect(screen.getByText('6 atividades programadas')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Adults' }));
-    expect(screen.queryByText('Início do ano letivo · Kids e Teens')).toBeNull();
+    expect(screen.queryByText(/dias com aula/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Dez' }));
     expect(screen.getAllByText('Encerramento do ano letivo').length).toBeGreaterThan(0);
+  });
+
+  it('troca para o ano inteiro e volta para um mês', () => {
+    mockDados = CALENDARIO_2027;
+    render(<Calendar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ano inteiro' }));
+    expect(screen.getByText('2027 inteiro')).toBeTruthy();
+    expect(screen.getAllByText('Ver mês ›')).toHaveLength(12);
+    expect(screen.getByText('Recesso de Carnaval')).toBeTruthy();
+    fireEvent.click(screen.getAllByText('Ver mês ›')[6]);
+    expect(screen.getByText('Julho')).toBeTruthy();
+    expect(screen.getAllByText('Férias escolares de julho').length).toBeGreaterThan(0);
   });
 });

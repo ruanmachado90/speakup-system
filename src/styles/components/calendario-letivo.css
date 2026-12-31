@@ -1,7 +1,7 @@
 /* ============================================================
    Calendário letivo (página Calendário do gestão)
    Mesmo desenho do "Calendário letivo 2027" aprovado pela direção:
-   cabeçalho azul-escuro quadriculado, grade com cabeçalho azul,
+   cabeçalho azul-escuro pontilhado, grade com cabeçalho azul,
    cada tipo de data com a sua cor da marca.
    ============================================================ */
 
@@ -22,10 +22,9 @@
 
 .cl-hero {
   background-color: var(--su-blue-700);
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-  background-size: 24px 24px;
+  /* Pontinhos claros, como no site (fundo pontilhado, nunca quadriculado). */
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.2) 0.9px, transparent 1px);
+  background-size: 12px 12px;
 }
 .cl-ano { font-size: clamp(44px, 6vw, 72px); line-height: 0.9; letter-spacing: -0.04em; position: relative; padding-right: 10px; }
 .cl-ano::after { content: ""; position: absolute; right: -4px; top: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--su-yellow); }
@@ -59,7 +58,6 @@
 }
 .cl-nav:hover { color: var(--su-blue); border-color: var(--su-blue); }
 
-.cl-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
 .cl-semana {
   display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--su-blue-700); color: #fff;
   border-radius: var(--radius-md) var(--radius-md) 0 0; overflow: hidden;
@@ -72,7 +70,7 @@
   border-radius: 0 0 var(--radius-md) var(--radius-md); overflow: hidden;
 }
 .cl-dia {
-  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; min-height: 88px;
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; min-height: 104px;
   padding: 7px; text-align: left; overflow: hidden; background: var(--surface-card);
   border: 0; border-top: 1px solid var(--border-subtle); border-right: 1px solid var(--border-subtle);
 }
@@ -84,7 +82,6 @@
 .cl-dia.cl-hoje .cl-data { color: var(--su-blue); text-decoration: underline; text-underline-offset: 3px; }
 .cl-data { display: flex; align-items: center; justify-content: space-between; width: 100%; font-family: var(--font-display); font-weight: 700; font-size: 15px; line-height: 1.1; }
 .cl-dia:not(.cl-domingo):not(.cl-fechado) .cl-data { color: var(--text-strong); }
-.cl-regular .cl-data::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--gr-300); }
 .cl-pontos { display: flex; flex-wrap: wrap; gap: 3px; }
 .cl-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); flex: none; }
 .cl-rotulo { display: block; max-width: 100%; font-size: var(--fs-2xs); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
@@ -95,24 +92,39 @@
 .cl-legenda span { display: flex; align-items: center; gap: 7px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); white-space: nowrap; }
 .cl-legenda i { width: 10px; height: 10px; border-radius: 3px; background: var(--cor); flex: none; }
 
-.cl-agenda { border-left: 1px solid var(--border-subtle); padding-left: 20px; min-width: 0; }
+.cl-agenda { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+.cl-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
 .cl-item {
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px;
   border: 1px solid var(--border-subtle); border-radius: var(--radius-md); font-size: var(--fs-sm); line-height: 1.35;
 }
 .cl-item-data { padding: 4px 7px; border-radius: var(--radius-sm); background: var(--bg); color: var(--fg); font-weight: 700; font-size: var(--fs-xs); white-space: nowrap; }
 
+/* Ano inteiro */
+.cl-ano-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.cl-mes-mini { border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 14px; background: var(--surface-card); }
+.cl-mes-mini-topo { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 0 10px; border: 0; background: none; text-align: left; }
+.cl-mes-mini-num { width: 32px; height: 32px; display: grid; place-items: center; flex: none; border-radius: var(--radius-sm); background: var(--su-blue); color: #fff; font-weight: 800; font-size: var(--fs-sm); }
+.cl-mini-semana, .cl-mini-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.cl-mini-semana span { padding-bottom: 2px; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-xs); color: var(--text-muted); }
+.cl-mini { position: relative; padding: 6px 0; border-radius: var(--radius-xs); text-align: center; font-family: var(--font-display); font-weight: 600; font-size: var(--fs-sm); line-height: 1; color: var(--text-strong); }
+.cl-mini-vazio { visibility: hidden; }
+.cl-mini-domingo { color: var(--text-faint); }
+.cl-mini-on { background: var(--bg); color: var(--fg); font-weight: 800; }
+.cl-mini-seg::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--su-blue); }
+.cl-mini-lista { display: grid; gap: 6px; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--border-subtle); list-style: none; }
+.cl-mini-lista li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; font-size: var(--fs-sm); line-height: 1.3; color: var(--text-body); }
+.cl-mini-lista em { font-style: normal; color: var(--text-muted); }
+.cl-mini-data { padding: 2px 6px; border-radius: var(--radius-xs); background: var(--bg); color: var(--fg); font-weight: 700; font-size: var(--fs-xs); white-space: nowrap; }
+
 @media (max-width: 1060px) {
-  .cl-colunas { grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; }
-  .cl-agenda { padding-left: 14px; }
-  .cl-dia { min-height: 76px; padding: 5px; }
+  .cl-dia { min-height: 84px; padding: 5px; }
 }
 @media (max-width: 760px) {
   .cl-meses { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .cl-segmentos { width: 100%; }
   .cl-segmentos button { flex: 1; padding: 8px 4px; }
-  .cl-colunas { display: block; }
-  .cl-agenda { border-left: 0; border-top: 1px solid var(--border-subtle); padding: 16px 0 0; margin-top: 16px; }
+  .cl-lista, .cl-ano-grade { grid-template-columns: minmax(0, 1fr); }
   .cl-dia { min-height: 52px; padding: 5px; }
   .cl-rotulo { display: none; }
 }

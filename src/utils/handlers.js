@@ -15,7 +15,8 @@ import { db } from "../firebase";
 import { APP_ID } from "./constants";
 import { addMonthsClamped } from "./dateMath";
 import {
-  montarParcelas,
+  parcelasDaMatricula,
+  valoresDoCadastro,
   turmasDoAluno,
   alunosIdsSem,
   alunosIdsCom,
@@ -81,6 +82,7 @@ export const confirmarPreCadastro = async (preCad, campos, toastMsg) => {
       teacher: campos.teacher,
       professorId: campos.professorId,
       fee: Number(campos.fee),
+      ...valoresDoCadastro(campos),
       dueDate: campos.dueDate,
       installments: Number(campos.installments),
       status: 'ativo',
@@ -88,7 +90,7 @@ export const confirmarPreCadastro = async (preCad, campos, toastMsg) => {
       preCadastroId: preCad.id,
       createdAt: Date.now(),
     });
-    montarParcelas({
+    parcelasDaMatricula({
       studentId: studentRef.id,
       studentName: preCad.nome,
       fee: campos.fee,
@@ -168,6 +170,7 @@ export const handleReactivateEnrollment = async (id, campos, toastMsg, { preCada
       cancelReason: null,
       cancelNote: null,
       fee: Number(campos.fee),
+      ...valoresDoCadastro(campos),
       dueDate: campos.dueDate,
       installments: Number(campos.installments),
       turmasNoCancelamento: null,
@@ -185,7 +188,7 @@ export const handleReactivateEnrollment = async (id, campos, toastMsg, { preCada
         reativadoEm: agora,
       });
     }
-    montarParcelas({
+    parcelasDaMatricula({
       studentId: id,
       studentName: campos.studentName || atual.name,
       fee: campos.fee,

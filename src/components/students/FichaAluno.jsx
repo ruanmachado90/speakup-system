@@ -14,6 +14,7 @@ import { formatDate } from '../../utils/formatters';
 import { seloDoContrato } from '../../utils/contratoParcela';
 import { resumoFinanceiro, parcelasDoAno, situacaoParcela, idade, iniciais } from '../../utils/fichaResumo';
 import { paraISODia } from '../../utils/matricula';
+import { textoAbatimento } from '../../utils/precoCurso';
 import FamiliaAluno from './FamiliaAluno';
 
 const brl = (v) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -210,7 +211,7 @@ export default function FichaAluno({ aluno: inicial, onClose, onImprimir, onCert
         {/* Corpo */}
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Numero rotulo="Mensalidade" valor={brl(aluno.fee)} detalhe={[diaVenc && `Vence dia ${diaVenc}`, `${aluno.installments || 12} parcelas`].filter(Boolean).join(' · ')} />
+            <Numero rotulo="Mensalidade" valor={brl(aluno.fee)} detalhe={[textoAbatimento(aluno), diaVenc && `Vence dia ${diaVenc}`, `${aluno.installments || 12} parcelas`].filter(Boolean).join(' · ')} />
             <Numero
               rotulo="Próximo vencimento"
               valor={resumo.proxima ? formatDate(resumo.proxima.dueDate) : '—'}

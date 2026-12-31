@@ -2,8 +2,9 @@ import { collection, doc, getDocs, query, where, writeBatch, arrayUnion } from "
 import { db } from "../firebase";
 import { APP_ID } from "./constants";
 import { formatCurrency } from "./formatters";
-import { lerCamposMatricula, validarContrato, montarParcelas } from "./matricula";
+import { lerCamposMatricula, validarContrato, parcelasDaMatricula } from "./matricula";
 import { lerBolsa } from "./bolsa";
+import { lerDesconto, ehBolsaIntegral } from "./precoCurso";
 import { copiaParaIrmaos } from "./familia";
 import {
   MODO_PLANO,
@@ -71,7 +72,7 @@ export const saveStudent = async (e, user, modal, toastMsg, setModal, setSaving)
   }
 
   const formData = new FormData(e.target);
-  const cadastro = { ...lerCadastro(formData), ...lerBolsa(formData) };
+  const cadastro = { ...lerCadastro(formData), ...lerBolsa(formData), ...lerDesconto(formData) };
   const campos = lerCamposMatricula(formData);
   const vinculo = {
     course: campos.course,
@@ -85,7 +86,7 @@ export const saveStudent = async (e, user, modal, toastMsg, setModal, setSaving)
     if (modal.data?.id) {
       const id = modal.data.id;
       const fee = Number(campos.fee);
-      if (!(fee > 0)) {
+      if (!(fee > 0) && !(fee === 0 && campos.fee !== '' && ehBolsaIntegral(cadastro))) {
         toastMsg('Informe um valor de mensalidade válido.');
         return;
       }
@@ -154,7 +155,7 @@ export const saveStudent = async (e, user, modal, toastMsg, setModal, setSaving)
       return;
     }
 
-    const problema = validarContrato(campos);
+    const problema = validarContrato({ ...campos, bolsaPct: cadastro.bolsaPct });
     if (problema) {
       toastMsg(problema);
       return;
@@ -180,17 +181,20 @@ export const saveStudent = async (e, user, modal, toastMsg, setModal, setSaving)
       source: 'balcao',
       createdAt: Date.now(),
     });
-    montarParcelas({
+    const parcelas = parcelasDaMatricula({
       studentId: studentRef.id,
       studentName: cadastro.name,
       fee: campos.fee,
       installmentDates: campos.installmentDates,
       course: vinculo.course,
       professorId: vinculo.professorId,
-    }).forEach((p) => batch.set(doc(col("payments")), p));
+    });
+    parcelas.forEach((p) => batch.set(doc(col("payments")), p));
 
     await batch.commit();
-    toastMsg(`${cadastro.name} matriculado com ${campos.installments} parcela(s)`);
+    toastMsg(parcelas.length
+      ? `${cadastro.name} matriculado com ${parcelas.length} parcela(s)`
+      : `${cadastro.name} matriculado como bolsista integral (sem parcelas)`);
     setModal({ open: false, type: null, data: null });
 
   } catch (err) {

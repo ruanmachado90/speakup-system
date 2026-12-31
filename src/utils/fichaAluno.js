@@ -7,6 +7,7 @@
  */
 
 import { formatDate } from './formatters';
+import { textoAbatimento } from './precoCurso';
 import {
   BRAND, MARGIN, PAGE_W, PAGE_H, CONTENT_W,
   setFill, setText, setDraw, nomeArquivo, carregarLogo,
@@ -83,6 +84,7 @@ export function dadosDaFicha(student, payments = [], hoje = new Date()) {
     [['Curso', vazio(a.course)], ['Material', vazio(a.book)]],
     [['Professor(a)', vazio(a.teacher)], ['Início das aulas', data(a.startDate)]],
     [['Mensalidade', brl(a.fee)], ['Parcelas', String(a.installments || 12)]],
+    ...(textoAbatimento(a) ? [[['Desconto ou bolsa', textoAbatimento(a)], ['', '']]] : []),
     [['Vencimento', diaVenc ? `dia ${diaVenc}` : '—'], ['Matrícula em', data(a.matriculaDate)]],
   ];
 

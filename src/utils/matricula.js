@@ -50,9 +50,11 @@ export function datasDasParcelas(primeiraData, installments, overrides = {}) {
 /**
  * Valida o contrato financeiro. Devolve a mensagem de erro ou null.
  */
-export function validarContrato({ fee, dueDate, installments }) {
+export function validarContrato({ fee, dueDate, installments, bolsaPct }) {
   if (!dueDate) return 'Informe o vencimento da 1ª parcela.';
-  if (!(Number(fee) > 0)) return 'Informe um valor de mensalidade válido.';
+  // Bolsa integral (100%) é a única mensalidade zero aceita.
+  const integral = Number(bolsaPct) >= 100 && Number(fee) === 0 && fee !== '' && fee != null;
+  if (!(Number(fee) > 0) && !integral) return 'Informe um valor de mensalidade válido.';
   const n = Number(installments);
   if (!Number.isInteger(n) || n < 1 || n > MAX_PARCELAS) return `Número de parcelas deve ser de 1 a ${MAX_PARCELAS}.`;
   return null;
@@ -84,6 +86,30 @@ export function montarParcelas({ studentId, studentName, fee, installmentDates, 
 }
 
 /**
+ * Parcelas de uma matrícula nova, confirmação ou reativação. Bolsa integral
+ * (mensalidade zero) não gera parcela: R$ 0,00 em aberto apareceria como
+ * pendência no Financeiro e na inadimplência.
+ */
+export function parcelasDaMatricula(args) {
+  return Number(args.fee) > 0 ? montarParcelas(args) : [];
+}
+
+/**
+ * Valor do curso, desconto e bolsa que vão para o cadastro do aluno
+ * (utils/precoCurso.js). Só o que o formulário mandou.
+ */
+export function valoresDoCadastro(campos = {}) {
+  const out = {};
+  if (campos.valorCheio !== undefined) out.valorCheio = campos.valorCheio || 0;
+  if (campos.descontoPct !== undefined) {
+    out.descontoPct = campos.descontoPct || 0;
+    out.descontoMotivo = campos.descontoPct > 0 ? campos.descontoMotivo || '' : '';
+  }
+  if (campos.bolsaPct !== undefined) out.bolsaPct = campos.bolsaPct || 0;
+  return out;
+}
+
+/**
  * Lê os campos de MatriculaFields de um FormData já com os tipos certos
  * (número é número, vazio é null) — antes a edição gravava fee "350" como texto.
  */
@@ -99,12 +125,23 @@ export function lerCamposMatricula(formData) {
     installmentDates = [];
   }
   const book = txt('book');
+  const num = (k) => {
+    if (!formData.has(k)) return undefined;
+    const v = Number(formData.get(k));
+    return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0;
+  };
+  const fee = formData.has('fee') ? formData.get('fee') : undefined;
   return {
     course: txt('course'),
     book: book == null ? null : Number(book),
     teacher: txt('teacher'),
     professorId: txt('professorId'),
-    fee: formData.has('fee') ? Number(formData.get('fee')) : undefined,
+    // Vazio continua vazio ('' ≠ 0): só a bolsa integral grava mensalidade zero.
+    fee: fee === undefined ? undefined : String(fee).trim() === '' ? '' : Number(fee),
+    valorCheio: num('valorCheio'),
+    descontoPct: num('descontoPct'),
+    descontoMotivo: formData.has('descontoMotivo') ? String(formData.get('descontoMotivo') || '').trim() : undefined,
+    bolsaPct: num('bolsaPct') === undefined ? undefined : Math.min(100, num('bolsaPct')),
     dueDate: txt('dueDate'),
     installments: formData.has('installments') ? Number(formData.get('installments')) : undefined,
     installmentDates,

@@ -3,6 +3,7 @@ import { Save, RotateCcw, Info } from 'lucide-react';
 import { useParametrosData } from '../hooks';
 import { PARAMETROS_PADRAO } from '../config/parametros';
 import { GRUPOS } from '../utils/despesasAnalise';
+import { CURSOS } from '../constants/turmasConfig';
 
 // Grupos de custo que aceitam orçamento próprio. 'Outros' e o legado de folha
 // ficam fora: são caixas de passagem, não linha de orçamento.
@@ -51,6 +52,11 @@ export default function ParametrosPage() {
     setFeedback(null);
   };
 
+  const setPreco = (curso, valor) => {
+    setForm((f) => ({ ...f, precoPorCurso: { ...(f.precoPorCurso || {}), [curso]: valor } }));
+    setFeedback(null);
+  };
+
   const handleSalvar = async () => {
     // Valida: todos numéricos e >= 0
     for (const chave of Object.keys(PARAMETROS_PADRAO)) {
@@ -62,7 +68,12 @@ export default function ParametrosPage() {
     }
     setSalvando(true);
     try {
-      await salvarParametros(form);
+      // Curso apagado vai como 0 ("sem preço"): o merge do Firestore não
+      // remove chave ausente, e o preço antigo voltaria.
+      const precoPorCurso = Object.fromEntries(
+        Object.entries(form.precoPorCurso || {}).map(([c, v]) => [c, v === '' || v == null ? 0 : Number(v)])
+      );
+      await salvarParametros({ ...form, precoPorCurso });
       setFeedback({ tipo: 'ok', msg: 'Parâmetros salvos. Os relatórios já usam os novos valores.' });
     } catch (err) {
       console.error('[ParametrosPage] Erro ao salvar:', err);
@@ -119,6 +130,34 @@ export default function ParametrosPage() {
           </div>
         </div>
       ))}
+
+      <div className="bg-white border border-slate-200 rounded-2xl p-5">
+        <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wide mb-1">Mensalidade por curso</h3>
+        <p className="text-xs text-slate-400 mb-4">
+          Preço cheio de cada curso, sem desconto. Na matrícula, ao escolher o curso, a mensalidade já vem
+          com este valor; a secretaria aplica desconto ou bolsa ali. Deixe em branco para digitar na hora.
+          Mudar aqui não altera alunos já matriculados.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+          {CURSOS.map((curso) => (
+            <div key={curso}>
+              <label htmlFor={`preco-${curso}`} className="block text-sm font-semibold text-slate-600 mb-1">
+                {curso} (R$/mês)
+              </label>
+              <input
+                id={`preco-${curso}`}
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.precoPorCurso?.[curso] ? form.precoPorCurso[curso] : ''}
+                onChange={(e) => setPreco(curso, e.target.value === '' ? '' : Number(e.target.value))}
+                disabled={parametrosLoading || salvando}
+                className="w-full max-w-xs border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-slate-50"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
 
       <div className="bg-white border border-slate-200 rounded-2xl p-5">
         <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wide mb-1">Orçamento mensal por grupo de custo</h3>

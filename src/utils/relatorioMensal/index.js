@@ -24,7 +24,9 @@ import {
   inadimplenciaValor,
   planoDeAcao,
   pontosDeMelhoriaDespesas,
+  alunosAtivosNoFim,
 } from '../reportKPIs';
+import { resumoAbatimentos } from '../precoCurso';
 import { PARAMETROS_PADRAO } from '../../config/parametros';
 import { criarDocumento, COR, PAGINA, LARGURA } from './documento';
 import { graficoLinha, graficoBarrasH, graficoRosca } from './graficosCanvas';
@@ -122,6 +124,8 @@ export async function gerarRelatorioMensalPDF(dados) {
   } = dados;
 
   const R = montarRelatorioMensal({ students, payments, expenses, leads, turmas, vendas, saldosBancarios, mes, ano, params });
+  // Quanto deixa de entrar por mês com desconto e bolsa (ativos no fim do mês).
+  R.descontosEBolsas = resumoAbatimentos(alunosAtivosNoFim(students, mes, ano));
   const plano = planoDeAcao(R, params);
   const pontosDespesas = pontosDeMelhoriaDespesas(R);
 
@@ -311,6 +315,20 @@ async function slideAlunosPorProfessorCurso(doc, R) {
     doc.imagem(img, xD, doc.y, colW, hG);
   }
   doc.y = y2 + 5 + hG;
+
+  // Descontos e bolsas: o que deixa de entrar por mês (só com valor do curso gravado).
+  const ab = R.descontosEBolsas;
+  if (ab && ab.total > 0) {
+    const brl = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const partes = [
+      ab.desconto.alunos ? `${ab.desconto.alunos} com desconto (${brl(ab.desconto.valor)})` : null,
+      ab.bolsa.alunos ? `${ab.bolsa.alunos} bolsista${ab.bolsa.alunos > 1 ? 's' : ''} (${brl(ab.bolsa.valor)})` : null,
+    ].filter(Boolean).join(' e ');
+    doc.y += 3;
+    doc.fonte('normal', 7.5).cor(COR.cinza)
+      .texto(`Descontos e bolsas: ${brl(ab.total)} por mês deixam de entrar · ${partes}.`, PAGINA.margem, doc.y + 2);
+    doc.y += 6;
+  }
 }
 
 // ───────────────── S5 · Despesas ─────────────────

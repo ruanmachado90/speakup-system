@@ -4,9 +4,10 @@ import { useUI } from '../../context/UIContext';
 import { useLoading } from '../../context/LoadingContext';
 import { DataContext } from '../../context/DataContext';
 import { CursoBookSelect, TeacherSelect, ContratoFinanceiroFields, AvisoCpfExistente } from '../students/MatriculaFields';
+import { usePrecoDoCurso } from '../../hooks/usePrecoDoCurso';
 import MudancaMensalidade from '../students/MudancaMensalidade';
 import HistoricoMensalidade from '../students/HistoricoMensalidade';
-import BolsaFields from '../students/BolsaFields';
+import ValoresMensalidade from '../students/ValoresMensalidade';
 import EnderecoFields from '../students/EnderecoFields';
 import FamiliaFields from '../students/FamiliaFields';
 import { alunosComMesmoCpf } from '../../utils/matricula';
@@ -76,10 +77,15 @@ export const StudentForm = ({ onSubmit }) => {
 
   // Mensalidade é controlada: mudá-la abre o passo que decide se a mudança
   // vale só daqui pra frente (plano) ou retroage (correção de cadastro).
+  // O valor vem de ValoresMensalidade (valor do curso + desconto ou bolsa).
   const feeAnterior = Number(aluno.fee) || 0;
-  const [fee, setFee] = useState(aluno.fee ?? '');
+  const [fee, setFee] = useState(aluno.fee ?? null);
   const feeNum = Number(fee);
-  const feeMudou = editando && feeNum > 0 && feeNum !== feeAnterior;
+  const feeMudou = editando && fee != null && fee !== '' && feeNum >= 0 && feeNum !== feeAnterior;
+
+  // Preço do curso na tabela de Configurações: acompanha a troca de curso.
+  const [curso, setCurso] = useState(aluno.course || '');
+  const precoCurso = usePrecoDoCurso(curso);
 
   const payments = useContext(DataContext)?.payments;
   const parcelasDoAluno = useMemo(
@@ -123,30 +129,15 @@ export const StudentForm = ({ onSubmit }) => {
       <EnderecoFields aluno={aluno} />
       <FamiliaFields aluno={aluno} students={students || []} />
 
-      <CursoBookSelect defaultCurso={aluno.course} defaultBook={aluno.book} />
+      <CursoBookSelect defaultCurso={aluno.course} defaultBook={aluno.book} onCursoChange={setCurso} />
       <TeacherSelect defaultValue={aluno.teacher} defaultProfessorId={aluno.professorId} required />
 
       {editando ? (
         <div className="space-y-3">
-          <div className="flex flex-col">
-            <label htmlFor="fee" className="text-sm font-bold text-slate-600 mb-1">
-              Mensalidade (R$) <span className="text-rose-500">*</span>
-            </label>
-            <input
-              id="fee"
-              name="fee"
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={fee}
-              onChange={(e) => setFee(e.target.value)}
-              required
-              className="border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent"
-            />
-          </div>
+          <ValoresMensalidade aluno={aluno} precoCurso={precoCurso} onFeeChange={setFee} />
 
           {feeMudou ? (
-            <MudancaMensalidade fee={Number(fee)} feeAnterior={feeAnterior} parcelas={parcelasDoAluno} />
+            <MudancaMensalidade fee={feeNum} feeAnterior={feeAnterior} parcelas={parcelasDoAluno} />
           ) : (
             <p className="text-xs text-slate-500">
               Para mudar a data de uma parcela, use o Financeiro.
@@ -156,10 +147,8 @@ export const StudentForm = ({ onSubmit }) => {
           <HistoricoMensalidade historico={aluno.historicoMensalidade} />
         </div>
       ) : (
-        <ContratoFinanceiroFields defaultDueDate={aluno.vencimentoSugerido} />
+        <ContratoFinanceiroFields precoCurso={precoCurso} defaultDueDate={aluno.vencimentoSugerido} />
       )}
-
-      <BolsaFields aluno={aluno} onUsarComoMensalidade={editando ? (v) => setFee(String(v)) : undefined} />
 
       <div className="grid grid-cols-2 gap-4">
         <button

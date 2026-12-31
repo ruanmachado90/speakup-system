@@ -3,6 +3,7 @@ import { RefreshCw, AlertTriangle } from 'lucide-react';
 import { useProfessores } from '../../hooks/useProfessores';
 import { CURSOS, BOOKS_POR_CURSO } from '../../constants/turmasConfig';
 import { dataParcelaPadrao, datasDasParcelas, paraISODia, MAX_PARCELAS } from '../../utils/matricula';
+import ValoresMensalidade from './ValoresMensalidade';
 
 // Campos compartilhados por todo caminho de entrada de aluno (Novo aluno,
 // confirmação de pré-cadastro, reativação). Todos são inputs nomeados: quem
@@ -15,7 +16,7 @@ const inputCls = 'border border-slate-200 rounded-lg px-3 py-2 focus:outline-non
  * Curso + Book do catálogo (mesmo do formulário de turma), em vez de texto
  * livre — os dashboards e relatórios agrupam por esse campo.
  */
-export function CursoBookSelect({ defaultCurso, defaultBook }) {
+export function CursoBookSelect({ defaultCurso, defaultBook, onCursoChange }) {
   const [curso, setCurso] = useState(defaultCurso || '');
   const [book, setBook] = useState(defaultBook ? String(defaultBook) : '');
 
@@ -33,7 +34,7 @@ export function CursoBookSelect({ defaultCurso, defaultBook }) {
           name="course"
           value={curso}
           required
-          onChange={(e) => { setCurso(e.target.value); setBook(''); }}
+          onChange={(e) => { setCurso(e.target.value); setBook(''); onCursoChange?.(e.target.value); }}
           className={inputCls}
         >
           <option value="">Selecione o curso</option>
@@ -93,12 +94,19 @@ export function TeacherSelect({ defaultValue, defaultProfessorId, required }) {
 }
 
 /**
- * Mensalidade, 1º vencimento, nº de parcelas e a data de cada parcela
- * (ajustável individualmente, ex: semestralidade). Gera os inputs `fee`,
- * `dueDate`, `installments` e `installmentDates` (JSON).
+ * Mensalidade (valor do curso + desconto ou bolsa, em ValoresMensalidade),
+ * 1º vencimento, nº de parcelas e a data de cada parcela (ajustável
+ * individualmente, ex: semestralidade). Gera os inputs `fee`, `valorCheio`,
+ * `descontoPct`, `descontoMotivo`, `bolsaPct`, `dueDate`, `installments` e
+ * `installmentDates` (JSON).
+ *
+ * `precoCurso`: preço do curso escolhido na tabela de Configurações.
+ * `valoresIniciais`: aluno de onde vêm valor do curso, desconto e bolsa
+ * (reativação); sem ele, `defaultFee` vira o valor do curso.
  */
-export function ContratoFinanceiroFields({ defaultFee = '', defaultDueDate, defaultInstallments = 12, accent = 'blue' }) {
-  const [fee, setFee] = useState(defaultFee === null ? '' : String(defaultFee));
+export function ContratoFinanceiroFields({ defaultFee = '', defaultDueDate, defaultInstallments = 12, accent = 'blue', precoCurso = null, valoresIniciais = null }) {
+  const iniciais = valoresIniciais || (defaultFee !== '' && defaultFee != null ? { fee: defaultFee } : {});
+  const [fee, setFee] = useState(iniciais.fee != null && iniciais.fee !== '' ? Number(iniciais.fee) : null);
   const [dueDate, setDueDate] = useState(defaultDueDate || paraISODia(new Date()));
   const [installments, setInstallments] = useState(String(defaultInstallments));
   const [overrides, setOverrides] = useState({});
@@ -117,12 +125,9 @@ export function ContratoFinanceiroFields({ defaultFee = '', defaultDueDate, defa
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-4">
-        <div className="flex flex-col">
-          <label htmlFor="matricula-fee" className={labelCls}>Mensalidade (R$)</label>
-          <input id="matricula-fee" name="fee" type="number" min="0.01" step="0.01" required value={fee}
-            onChange={(e) => setFee(e.target.value)} placeholder="Ex: 350.00" className={`${inputCls} ${ring}`} />
-        </div>
+      <ValoresMensalidade aluno={iniciais} precoCurso={precoCurso} onFeeChange={setFee} accent={accent} />
+
+      <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col">
           <label htmlFor="matricula-due" className={labelCls}>1º vencimento</label>
           <input id="matricula-due" name="dueDate" type="date" required value={dueDate}
@@ -169,6 +174,10 @@ export function ContratoFinanceiroFields({ defaultFee = '', defaultDueDate, defa
             Cada parcela vence um mês após a anterior. Ajuste qualquer data individualmente se precisar (ex: semestralidade).
           </p>
         </div>
+      )}
+
+      {previewEnd && fee === 0 && (
+        <p className="text-xs text-slate-500">Bolsa integral: o aluno entra sem parcelas no Financeiro.</p>
       )}
 
       {previewEnd && Number(fee) > 0 && (

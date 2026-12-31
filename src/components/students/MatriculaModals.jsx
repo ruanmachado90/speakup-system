@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle, RotateCcw, X, Loader2 } from 'lucide-react';
 import { CursoBookSelect, TeacherSelect, ContratoFinanceiroFields, AvisoCpfExistente } from './MatriculaFields';
+import { usePrecoDoCurso } from '../../hooks/usePrecoDoCurso';
 import { lerCamposMatricula, validarContrato, proximaDataParaDia, MOTIVOS_CANCELAMENTO } from '../../utils/matricula';
 
 export function ModalShell({ icon, iconBg, title, subtitle, onClose, children }) {
@@ -30,6 +31,8 @@ export function ModalShell({ icon, iconBg, title, subtitle, onClose, children })
  */
 export function ConfirmarMatriculaModal({ preCad, duplicados = [], onConfirm, onReativarExistente, onDescartar, onClose, saving }) {
   const [erro, setErro] = useState('');
+  const [curso, setCurso] = useState('');
+  const precoCurso = usePrecoDoCurso(curso);
   const bloqueado = duplicados.some((s) => s.status !== 'cancelado');
 
   const handleSubmit = (e) => {
@@ -55,9 +58,9 @@ export function ConfirmarMatriculaModal({ preCad, duplicados = [], onConfirm, on
             {preCad.responsavelNome && <Linha rotulo="Responsável" valor={`${preCad.responsavelNome}${preCad.responsavelCpf ? ` · CPF ${preCad.responsavelCpf}` : ''}`} />}
           </div>
 
-          <CursoBookSelect />
+          <CursoBookSelect onCursoChange={setCurso} />
           <TeacherSelect required />
-          <ContratoFinanceiroFields defaultFee="" defaultDueDate={proximaDataParaDia(preCad.diaVencimento)} />
+          <ContratoFinanceiroFields defaultFee="" precoCurso={precoCurso} defaultDueDate={proximaDataParaDia(preCad.diaVencimento)} />
 
           {erro && <p role="alert" className="text-red-600 text-sm">{erro}</p>}
         </div>
@@ -84,6 +87,8 @@ const Linha = ({ rotulo, valor }) => (
  */
 export function ReativarMatriculaModal({ aluno, turmas = [], onConfirm, onClose, saving }) {
   const [erro, setErro] = useState('');
+  const [curso, setCurso] = useState(aluno.course || '');
+  const precoCurso = usePrecoDoCurso(curso);
 
   // Turmas de onde saiu no cancelamento que ainda existem.
   const turmasAnteriores = (aluno.turmasNoCancelamento || [])
@@ -107,7 +112,7 @@ export function ReativarMatriculaModal({ aluno, turmas = [], onConfirm, onClose,
           <p className="text-sm text-slate-600 bg-slate-50 rounded-lg px-3 py-2.5">
             Confira curso e professor e informe o novo contrato. As parcelas serão geradas automaticamente.
           </p>
-          <CursoBookSelect defaultCurso={aluno.course} defaultBook={aluno.book} />
+          <CursoBookSelect defaultCurso={aluno.course} defaultBook={aluno.book} onCursoChange={setCurso} />
           <TeacherSelect defaultValue={aluno.teacher} defaultProfessorId={aluno.professorId} required />
           {turmasAnteriores.length > 0 && (
             <fieldset className="border border-slate-200 rounded-lg px-3 py-2.5">
@@ -127,7 +132,8 @@ export function ReativarMatriculaModal({ aluno, turmas = [], onConfirm, onClose,
           )}
           <ContratoFinanceiroFields
             accent="green"
-            defaultFee={aluno.fee ?? ''}
+            precoCurso={precoCurso}
+            valoresIniciais={aluno}
             defaultDueDate={proximaDataParaDia(aluno.dueDate ? Number(String(aluno.dueDate).slice(8, 10)) : null)}
             defaultInstallments={aluno.installments ?? 12}
           />

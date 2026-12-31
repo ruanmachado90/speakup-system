@@ -15,6 +15,11 @@ import {
   calcularHorasAula,
   buildProfessorSlug,
   escapeHtml,
+  gerarNomeTurma,
+  nomeTurmaUnico,
+  complementoDosAlunos,
+  horasMensaisDosHorarios,
+  diaCurto,
 } from '../utils/turmas';
 
 // ---------------------------------------------------------------------------
@@ -288,5 +293,104 @@ describe('validateForm', () => {
       expect(validateForm({ ...FORM_VALIDO, maxAlunos: 1 }).maxAlunos).toBeUndefined();
       expect(validateForm({ ...FORM_VALIDO, maxAlunos: 30 }).maxAlunos).toBeUndefined();
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Nome padronizado da turma (padrão A: curso + book · dias hora)
+// ---------------------------------------------------------------------------
+describe('gerarNomeTurma (padrão A)', () => {
+  it('turma de grupo: curso + book · dia hora', () => {
+    expect(gerarNomeTurma({ curso: 'TEENS', book: 3, horarios: [{ dia: 'Terça', horario: '13:30' }] }))
+      .toBe('TEENS 3 · TER 13:30');
+  });
+
+  it('vários dias usam a hora do primeiro dia', () => {
+    expect(gerarNomeTurma({
+      curso: 'GENERAL ENGLISH', book: '5',
+      horarios: [{ dia: 'Segunda', horario: '19:00' }, { dia: 'Quarta', horario: '19:00' }],
+    })).toBe('GENERAL ENGLISH 5 · SEG/QUA 19:00');
+  });
+
+  it('completa a hora com zero e abrevia sábado com acento', () => {
+    expect(gerarNomeTurma({ curso: 'KIDS', book: 1, horarios: [{ dia: 'Sábado', horario: '8:30' }] }))
+      .toBe('KIDS 1 · SÁB 08:30');
+  });
+
+  it('VIP, reforço e in company usam aluno/empresa no lugar do book', () => {
+    expect(gerarNomeTurma({ curso: 'VIP 1', book: 2, complemento: 'Brenda', horarios: [{ dia: 'Quarta', horario: '18:00' }] }))
+      .toBe('VIP 1 · BRENDA · QUA 18:00');
+    expect(gerarNomeTurma({ curso: 'IN COMPANY', complemento: 'Santa Rosa', horarios: [{ dia: 'Terça', horario: '07:00' }] }))
+      .toBe('IN COMPANY · SANTA ROSA · TER 07:00');
+    expect(gerarNomeTurma({ curso: 'REFORÇO ESCOLAR', book: 1, complemento: 'GABRIEL', horarios: [{ dia: 'Sábado', horario: '08:00' }] }))
+      .toBe('REFORÇO ESCOLAR · GABRIEL · SÁB 08:00');
+  });
+
+  it('não leva o professor no nome', () => {
+    const nome = gerarNomeTurma({ curso: 'TEENS', book: 2, professor: 'Ruan Machado', horarios: [{ dia: 'Segunda', horario: '15:30' }] });
+    expect(nome).toBe('TEENS 2 · SEG 15:30');
+  });
+
+  it('sem curso ou sem horário devolve vazio', () => {
+    expect(gerarNomeTurma({ curso: '', book: 1, horarios: [{ dia: 'Segunda', horario: '10:00' }] })).toBe('');
+    expect(gerarNomeTurma({ curso: 'TEENS', book: 1, horarios: [] })).toBe('');
+  });
+
+  it('cabe no limite de 60 letras mesmo com 4 dias', () => {
+    const nome = gerarNomeTurma({
+      curso: 'VIP 2', complemento: 'VITORIA',
+      horarios: ['Segunda', 'Quarta', 'Quinta', 'Sexta'].map((dia) => ({ dia, horario: '17:00' })),
+    });
+    expect(nome).toBe('VIP 2 · VITORIA · SEG/QUA/QUI/SEX 17:00');
+    expect(nome.length).toBeLessThanOrEqual(60);
+  });
+});
+
+describe('nomeTurmaUnico', () => {
+  const turmas = [
+    { id: 'a', nome: 'KIDS 1 · SÁB 10:30' },
+    { id: 'b', nome: 'KIDS 1 · SÁB 10:30 · BÁRBARA' },
+  ];
+
+  it('mantém o nome quando não repete', () => {
+    expect(nomeTurmaUnico('KIDS 1 · SÁB 08:30', { professor: 'Vera Machado', turmas })).toBe('KIDS 1 · SÁB 08:30');
+  });
+
+  it('acrescenta o primeiro nome do professor quando repete', () => {
+    expect(nomeTurmaUnico('KIDS 1 · SÁB 10:30', { professor: 'Vera Machado', turmas })).toBe('KIDS 1 · SÁB 10:30 · VERA');
+  });
+
+  it('acrescenta letra quando nem com professor fica único', () => {
+    expect(nomeTurmaUnico('KIDS 1 · SÁB 10:30', { professor: 'Bárbara Dias', turmas })).toBe('KIDS 1 · SÁB 10:30 · BÁRBARA B');
+  });
+
+  it('ignora a própria turma na edição', () => {
+    expect(nomeTurmaUnico('KIDS 1 · SÁB 10:30', { professor: 'Vera Machado', turmas, ignorarId: 'a' })).toBe('KIDS 1 · SÁB 10:30');
+  });
+});
+
+describe('complementoDosAlunos', () => {
+  it('usa o primeiro nome em maiúsculas', () => {
+    expect(complementoDosAlunos([{ name: 'Brenda Duarte' }])).toBe('BRENDA');
+    expect(complementoDosAlunos([{ name: 'Jéssica Silva' }, { name: 'Ivan Souza' }])).toBe('JÉSSICA E IVAN');
+    expect(complementoDosAlunos([{ name: 'Ana' }, { name: 'Bia' }, { name: 'Caio' }, { name: 'Davi' }])).toBe('ANA, BIA E +2');
+    expect(complementoDosAlunos([])).toBe('');
+  });
+});
+
+describe('horasMensaisDosHorarios / diaCurto', () => {
+  it('soma a duração da semana e multiplica por 4', () => {
+    expect(horasMensaisDosHorarios([{ dia: 'Terça', horario: '13:30', horarioFim: '15:30' }])).toBe(8);
+    expect(horasMensaisDosHorarios([
+      { dia: 'Segunda', horario: '19:00', horarioFim: '20:00' },
+      { dia: 'Quarta', horario: '19:00', horarioFim: '20:30' },
+    ])).toBe(10);
+    expect(horasMensaisDosHorarios([{ dia: 'Terça', horario: '13:30' }])).toBe(0);
+  });
+
+  it('abrevia os dias', () => {
+    expect(diaCurto('Segunda')).toBe('SEG');
+    expect(diaCurto('terca-feira')).toBe('TER');
+    expect(diaCurto('Sábado')).toBe('SÁB');
   });
 });

@@ -113,17 +113,17 @@ export const complementoDosAlunos = (alunos = []) => {
 /**
  * Nome padronizado da turma (padrão A, escolhido pelo Ruan em 31/12/2026):
  *   "{CURSO} {BOOK} · {DIAS} {HORA}"         → "TEENS 3 · TER 13:30"
- *   "{CURSO} · {ALUNO/EMPRESA} · {DIAS} {HORA}" → "VIP 1 · BRENDA · QUA 18:00"
+ *   "{CURSO} · {ALUNO/EMPRESA} · {DIAS} {HORA}" → "VIP 1H · BRENDA · QUA 18:00"
  * O professor NÃO entra no nome (aparece embaixo do nome na lista), a não ser
  * para desempatar duas turmas que teriam o mesmo nome (ver nomeTurmaUnico).
  * Devolve '' quando falta curso ou horário.
  */
-export const gerarNomeTurma = ({ curso, book, complemento, horarios }) => {
+export const gerarNomeTurma = ({ curso, book, complemento, horarios, horasVip }) => {
   if (!curso || !horarios?.length) return '';
   const usaComplemento = CURSOS_COM_COMPLEMENTO.includes(curso);
   const partes = [];
   if (usaComplemento) {
-    partes.push(curso);
+    partes.push(curso === 'VIP' && horasVip ? `VIP ${horasVip}` : curso);
     const extra = String(complemento || '').trim().toUpperCase();
     if (extra) partes.push(extra);
   } else {

@@ -318,8 +318,10 @@ describe('gerarNomeTurma (padrão A)', () => {
   });
 
   it('VIP, reforço e in company usam aluno/empresa no lugar do book', () => {
-    expect(gerarNomeTurma({ curso: 'VIP 1', book: 2, complemento: 'Brenda', horarios: [{ dia: 'Quarta', horario: '18:00' }] }))
-      .toBe('VIP 1 · BRENDA · QUA 18:00');
+    expect(gerarNomeTurma({ curso: 'VIP', book: 2, horasVip: '1H', complemento: 'Brenda', horarios: [{ dia: 'Quarta', horario: '18:00' }] }))
+      .toBe('VIP 1H · BRENDA · QUA 18:00');
+    expect(gerarNomeTurma({ curso: 'VIP', horasVip: '1H30', complemento: 'Bianca', horarios: [{ dia: 'Segunda', horario: '14:30' }] }))
+      .toBe('VIP 1H30 · BIANCA · SEG 14:30');
     expect(gerarNomeTurma({ curso: 'IN COMPANY', complemento: 'Santa Rosa', horarios: [{ dia: 'Terça', horario: '07:00' }] }))
       .toBe('IN COMPANY · SANTA ROSA · TER 07:00');
     expect(gerarNomeTurma({ curso: 'REFORÇO ESCOLAR', book: 1, complemento: 'GABRIEL', horarios: [{ dia: 'Sábado', horario: '08:00' }] }))
@@ -338,10 +340,10 @@ describe('gerarNomeTurma (padrão A)', () => {
 
   it('cabe no limite de 60 letras mesmo com 4 dias', () => {
     const nome = gerarNomeTurma({
-      curso: 'VIP 2', complemento: 'VITORIA',
+      curso: 'VIP', horasVip: '4H', complemento: 'VITORIA',
       horarios: ['Segunda', 'Quarta', 'Quinta', 'Sexta'].map((dia) => ({ dia, horario: '17:00' })),
     });
-    expect(nome).toBe('VIP 2 · VITORIA · SEG/QUA/QUI/SEX 17:00');
+    expect(nome).toBe('VIP 4H · VITORIA · SEG/QUA/QUI/SEX 17:00');
     expect(nome.length).toBeLessThanOrEqual(60);
   });
 });

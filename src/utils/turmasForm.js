@@ -11,6 +11,7 @@ export function validateForm(form, nomesProfessores, ctx) {
   const c = ctx || {};
   if (!form.curso && !c.turmaAntigaSemCurso) errors.curso = 'Selecione o curso';
   else if (form.curso && CURSOS_COM_COMPLEMENTO.includes(form.curso) && !c.complemento) errors.complemento = 'Informe o aluno ou a empresa (ou adicione os alunos)';
+  if (form.curso === 'VIP' && !form.horasVip) errors.horasVip = 'Escolha as horas por semana';
   if (!c.nomeFinal || c.nomeFinal.trim().length < 3) errors.nome = 'Não foi possível montar o nome da turma';
   else if (c.nomeFinal.length > 60) errors.nome = 'Nome muito longo (máx. 60 caracteres): encurte o aluno/empresa';
   if (!form.nivel) errors.nivel = 'Selecione um nível';

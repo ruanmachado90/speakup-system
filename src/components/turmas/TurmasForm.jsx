@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useCallback, useMemo, useState } from 'react';
 import { X, Search, AlertTriangle, Loader2, CalendarClock, Tag } from 'lucide-react';
-import { NIVEIS, DIAS_DISPONIVEIS, CURSOS, BOOKS_POR_CURSO, CURSOS_COM_COMPLEMENTO } from '../../constants/turmasConfig';
+import { NIVEIS, DIAS_DISPONIVEIS, CURSOS, BOOKS_POR_CURSO, CURSOS_COM_COMPLEMENTO, HORAS_VIP } from '../../constants/turmasConfig';
 import { calcularPrevisaoAulas } from '../../utils/calendarioLetivo';
 import { useCalendarioLetivo } from '../../hooks/useCalendarioLetivo';
 import { outrasTurmasDoAluno } from '../../utils/movimentacaoTurma';
@@ -126,6 +126,7 @@ export default function TurmasForm({
   if (!isOpen) return null;
 
   const usaComplemento = CURSOS_COM_COMPLEMENTO.includes(form.curso);
+  const books = BOOKS_POR_CURSO[form.curso] || [];
 
   const inputCls = (field) =>
     `w-full border rounded-lg px-3 py-2 transition-colors focus:outline-none focus:ring-2 ${
@@ -184,8 +185,48 @@ export default function TurmasForm({
               ))}
             </select>
           </div>
-          {usaComplemento ? (
-            <div>
+          <div>
+            <label htmlFor="turma-book" className="block text-sm font-semibold mb-1.5">
+              Book
+            </label>
+            <select
+              id="turma-book"
+              value={form.book || ''}
+              onChange={(e) => onFormChange({ ...form, book: e.target.value })}
+              className={inputCls('book')}
+              disabled={saving || !form.curso || books.length === 0}
+            >
+              <option value="">{!form.curso ? 'Escolha o curso primeiro' : books.length ? 'Selecione o book' : 'Sem book'}</option>
+              {books.map((b) => (
+                <option key={b} value={b}>{b}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* VIP: horas por semana. VIP, reforço, conversação e in company: aluno/empresa no nome. */}
+        {usaComplemento && (
+          <div className="grid grid-cols-2 gap-4 mb-4">
+            {form.curso === 'VIP' && (
+              <div>
+                <label htmlFor="turma-horas-vip" className="block text-sm font-semibold mb-1.5">
+                  Horas por semana * <FieldError field="horasVip" formErrors={formErrors} />
+                </label>
+                <select
+                  id="turma-horas-vip"
+                  value={form.horasVip || ''}
+                  onChange={(e) => { onFormChange({ ...form, horasVip: e.target.value }); clearFieldError('horasVip'); }}
+                  className={inputCls('horasVip')}
+                  disabled={saving}
+                >
+                  <option value="">Selecione</option>
+                  {HORAS_VIP.map((h) => (
+                    <option key={h} value={h}>{h.toLowerCase()} por semana</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className={form.curso === 'VIP' ? '' : 'col-span-2'}>
               <label htmlFor="turma-complemento" className="block text-sm font-semibold mb-1.5">
                 {form.curso === 'IN COMPANY' ? 'Empresa' : 'Aluno(s)'} <FieldError field="complemento" formErrors={formErrors} />
               </label>
@@ -200,29 +241,11 @@ export default function TurmasForm({
                 disabled={saving}
               />
               <p className="text-xs text-gray-400 mt-1">
-                {form.curso === 'IN COMPANY' ? 'Nome curto da empresa.' : 'Deixe em branco para usar o primeiro nome dos alunos da turma.'}
+                {form.curso === 'IN COMPANY' ? 'Nome curto da empresa.' : 'Em branco, usa o primeiro nome dos alunos da turma.'}
               </p>
             </div>
-          ) : (
-            <div>
-              <label htmlFor="turma-book" className="block text-sm font-semibold mb-1.5">
-                Book
-              </label>
-              <select
-                id="turma-book"
-                value={form.book || ''}
-                onChange={(e) => onFormChange({ ...form, book: e.target.value })}
-                className={inputCls('book')}
-                disabled={saving || !form.curso}
-              >
-                <option value="">{form.curso ? 'Selecione o book' : 'Escolha o curso primeiro'}</option>
-                {(BOOKS_POR_CURSO[form.curso] || []).map((b) => (
-                  <option key={b} value={b}>{b}</option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Nível + Professor */}
         <div className="grid grid-cols-2 gap-4 mb-4">
@@ -290,7 +313,8 @@ export default function TurmasForm({
                       const current = form.horarios || [];
                       const novo = selected
                         ? current.filter((h) => h.dia !== dia)
-                        : [...current, { dia, horario: '' }];
+                        // Dia novo já vem com o horário do primeiro dia (a secretaria ajusta se for diferente).
+                        : [...current, { dia, horario: current[0]?.horario || '', horarioFim: current[0]?.horarioFim || '' }];
                       const sorted = DIAS_DISPONIVEIS
                         .map((d) => novo.find((h) => h.dia === d))
                         .filter(Boolean);

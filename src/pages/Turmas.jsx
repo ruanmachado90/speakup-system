@@ -6,10 +6,10 @@ import {
 
 import {
   NIVEIS, DIAS_DISPONIVEIS, NIVEL_POR_CURSO_BOOK,
-  DEFAULT_MAX_ALUNOS, DEFAULT_TOTAL_AULAS, CURSOS_COM_COMPLEMENTO, MAX_ALUNOS_POR_CURSO,
+  DEFAULT_MAX_ALUNOS, DEFAULT_TOTAL_AULAS, CURSOS_COM_COMPLEMENTO, MAX_ALUNOS_POR_CURSO, VIP_LEGADO,
 } from '../constants/turmasConfig';
 import {
-  normalizarDias, calcularHorasSemanaisTurma, escapeHtml,
+  normalizarDias, calcularHorasSemanaisTurma, escapeHtml, normalizarString,
   gerarNomeTurma, nomeTurmaUnico, complementoDosAlunos, horasMensaisDosHorarios,
 } from '../utils/turmas';
 import { validateForm, formatarHorarios, extrairDias, gerarDiasAulaMes } from '../utils/turmasForm';
@@ -38,7 +38,7 @@ function showToastMsg(message, type) {
 }
 
 const FORM_INICIAL = {
-  nome: '', curso: '', book: '', complemento: '', nivel: '', professor: '', horarios: [],
+  nome: '', curso: '', book: '', complemento: '', horasVip: '', nivel: '', professor: '', horarios: [],
   maxAlunos: DEFAULT_MAX_ALUNOS, totalAulas: DEFAULT_TOTAL_AULAS, horasMensais: 4,
 };
 
@@ -69,8 +69,8 @@ export default function Turmas({ students }) {
   const alunosAtivos = useMemo(function() { return alunosProp.filter(function(a) { return a.status !== 'cancelado'; }); }, [alunosProp]);
 
   const alunosFiltrados = useMemo(function() {
-    const s = searchAluno.toLowerCase();
-    return alunosAtivos.filter(function(a) { return a.name && a.name.toLowerCase().includes(s); });
+    const s = normalizarString(searchAluno); // "joao" acha "João"
+    return alunosAtivos.filter(function(a) { return a.name && normalizarString(a.name).includes(s); });
   }, [alunosAtivos, searchAluno]);
 
   const turmasFiltradas = useMemo(function() {
@@ -157,7 +157,9 @@ export default function Turmas({ students }) {
       horarios = diasArr.map(function(dia) { return { dia: dia, horario: horarioInicio }; });
     }
     setForm({
-      nome: turma.nome, curso: turma.curso || '', book: turma.book || '', complemento: turma.complemento || '',
+      // VIP 1 / VIP 2 antigos viram VIP com 1h / 2h por semana.
+      nome: turma.nome, curso: VIP_LEGADO[turma.curso] ? 'VIP' : (turma.curso || ''), book: turma.book || '',
+      complemento: turma.complemento || '', horasVip: turma.horasVip || VIP_LEGADO[turma.curso] || '',
       nivel: turma.nivel, professor: turma.professor,
       horarios: horarios,
       maxAlunos: turma.maxAlunos || DEFAULT_MAX_ALUNOS, totalAulas: turma.totalAulas || DEFAULT_TOTAL_AULAS,
@@ -183,8 +185,8 @@ export default function Turmas({ students }) {
   // Nome que vai ser gravado ao clicar em Criar turma / Salvar (padrão A).
   // Turma antiga sem curso mantém o nome que tem até alguém escolher o curso.
   const nomeGerado = useMemo(function() {
-    return gerarNomeTurma({ curso: form.curso, book: form.book, complemento: complementoEfetivo, horarios: form.horarios });
-  }, [form.curso, form.book, complementoEfetivo, form.horarios]);
+    return gerarNomeTurma({ curso: form.curso, book: form.book, complemento: complementoEfetivo, horarios: form.horarios, horasVip: form.horasVip });
+  }, [form.curso, form.book, complementoEfetivo, form.horarios, form.horasVip]);
   const nomeFinal = useMemo(function() {
     if (turmaAntigaSemCurso) return form.nome || '';
     return nomeTurmaUnico(nomeGerado, { professor: form.professor, turmas: turmas, ignorarId: editingTurma ? editingTurma.id : null });
@@ -206,7 +208,8 @@ export default function Turmas({ students }) {
     // Nível entra sozinho se curso/book mudou e o campo está vazio ou ainda tem
     // o valor sugerido antes (KIDS não tem mapa, fica manual).
     const sugestaoNivel = (NIVEL_POR_CURSO_BOOK[newForm.curso] || {})[newForm.book] || '';
-    if (sugestaoNivel && mudouCursoOuBook && (!newForm.nivel || newForm.nivel === nivelAuto)) {
+    if (mudouCursoOuBook && (!newForm.nivel || newForm.nivel === nivelAuto)) {
+      // Sem sugestão para o curso novo, limpa o nível que veio do curso anterior.
       atualizado = Object.assign({}, atualizado, { nivel: sugestaoNivel });
       setNivelAuto(sugestaoNivel);
     }
@@ -252,6 +255,7 @@ export default function Turmas({ students }) {
       // Nome montado agora, no fechamento da turma (padrão A).
       nome: nomeFinal.trim(), curso: form.curso || '', book: form.book || '',
       complemento: CURSOS_COM_COMPLEMENTO.includes(form.curso) ? (form.complemento || '').trim() : '',
+      horasVip: form.curso === 'VIP' ? (form.horasVip || '') : '',
       professor: form.professor, professorId: professorSelecionado ? professorSelecionado.id : null,
       nivel: form.nivel,
       horarios: horarios,

@@ -1,6 +1,4 @@
-import { useState, useContext } from 'react';
-import { DataContext } from '../../context/DataContext';
-import { precoDoCurso } from '../../utils/precoCurso';
+import { useState } from 'react';
 import { RefreshCw, AlertTriangle } from 'lucide-react';
 import { useProfessores } from '../../hooks/useProfessores';
 import { CURSOS, BOOKS_POR_CURSO } from '../../constants/turmasConfig';
@@ -60,15 +58,6 @@ export function CursoBookSelect({ defaultCurso, defaultBook, onCursoChange }) {
       </div>
     </div>
   );
-}
-
-/**
- * Preço do curso na tabela de Configurações (null se não houver). Lê o
- * contexto sem exigir o provider: fora dele (testes) só não há preço.
- */
-export function usePrecoDoCurso(curso) {
-  const precos = useContext(DataContext)?.parametros?.precoPorCurso;
-  return precoDoCurso(precos, curso);
 }
 
 /** Professor da coleção `professores`, gravando nome + professorId. */

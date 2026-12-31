@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle, RotateCcw, X, Loader2 } from 'lucide-react';
-import { CursoBookSelect, TeacherSelect, ContratoFinanceiroFields, AvisoCpfExistente, usePrecoDoCurso } from './MatriculaFields';
+import { CursoBookSelect, TeacherSelect, ContratoFinanceiroFields, AvisoCpfExistente } from './MatriculaFields';
+import { usePrecoDoCurso } from '../../hooks/usePrecoDoCurso';
 import { lerCamposMatricula, validarContrato, proximaDataParaDia, MOTIVOS_CANCELAMENTO } from '../../utils/matricula';
 
 export function ModalShell({ icon, iconBg, title, subtitle, onClose, children }) {

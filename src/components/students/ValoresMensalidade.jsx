@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatCurrency } from '../../utils/formatters';
 import {
   CONDICAO, MODO_DESCONTO, BOLSAS_RAPIDAS, calcularMensalidade, condicaoDoAluno,
@@ -52,15 +52,16 @@ export default function ValoresMensalidade({ aluno = {}, precoCurso = null, onFe
   const [tocado, setTocado] = useState(false);
 
   // Troca de curso: o valor do curso passa a ser o da tabela (se houver).
-  const precoAnterior = useRef(precoCurso);
-  useEffect(() => {
-    if (precoAnterior.current === precoCurso) return;
-    precoAnterior.current = precoCurso;
+  // Ajuste durante a renderização (padrão do React para "estado derivado de
+  // prop"), em vez de efeito, para não renderizar duas vezes.
+  const [precoVisto, setPrecoVisto] = useState(precoCurso);
+  if (precoVisto !== precoCurso) {
+    setPrecoVisto(precoCurso);
     if (precoCurso > 0) {
       setValorCurso(String(precoCurso));
       setTocado(true);
     }
-  }, [precoCurso]);
+  }
 
   const mexer = (setter) => (v) => { setter(v); setTocado(true); };
 

@@ -24,7 +24,9 @@ import {
   inadimplenciaValor,
   planoDeAcao,
   pontosDeMelhoriaDespesas,
+  alunosAtivosNoFim,
 } from '../reportKPIs';
+import { resumoAbatimentos } from '../precoCurso';
 import { PARAMETROS_PADRAO } from '../../config/parametros';
 import { criarDocumento, COR, PAGINA, LARGURA } from './documento';
 import { graficoLinha, graficoBarrasH, graficoRosca } from './graficosCanvas';
@@ -122,6 +124,8 @@ export async function gerarRelatorioMensalPDF(dados) {
   } = dados;
 
   const R = montarRelatorioMensal({ students, payments, expenses, leads, turmas, vendas, saldosBancarios, mes, ano, params });
+  // Quanto deixa de entrar por mês com desconto e bolsa (ativos no fim do mês).
+  R.descontosEBolsas = resumoAbatimentos(alunosAtivosNoFim(students, mes, ano));
   const plano = planoDeAcao(R, params);
   const pontosDespesas = pontosDeMelhoriaDespesas(R);
 

@@ -19,7 +19,6 @@
 
 import { PARAMETROS_PADRAO } from '../config/parametros';
 import { feeNoAno } from './feeNoAno'; // mensalidade antes/depois da virada do ano
-import { resumoAbatimentos } from './precoCurso';
 const MS_DIA = 86400000;
 
 // ───────────────────────── helpers de data ─────────────────────────
@@ -1052,9 +1051,6 @@ export function montarRelatorioMensal(dados) {
     coorte: retencaoPorSafra(students, mes, ano, 6, hoje),
     detalhamentoTurmas: detTurmas,
     receitaPorProfessor: receitaPorProfessor(students, mes, ano),
-    // Quanto deixa de entrar por mês com desconto e bolsa (alunos ativos no fim
-    // do mês com valor do curso gravado; ver utils/precoCurso.js).
-    descontosEBolsas: resumoAbatimentos([...ativosById.values()]),
     despesasPorCategoria: despesaPorCategoriaNoMes(expenses, mes, ano),
     indiceSaude,
     parcelasInadimplentes: parcelasVencidas(payments, fimDoMes(mes, ano))

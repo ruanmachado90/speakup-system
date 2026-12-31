@@ -1,0 +1,118 @@
+/* ============================================================
+   Calendário letivo (página Calendário do gestão)
+   Mesmo desenho do "Calendário letivo 2027" aprovado pela direção:
+   cabeçalho azul-escuro quadriculado, grade com cabeçalho azul,
+   cada tipo de data com a sua cor da marca.
+   ============================================================ */
+
+.calendario-letivo {
+  --cl-feriado-bg: #ffe8f0;   --cl-feriado-fg: var(--su-pink-700);    --cl-feriado: var(--su-pink);
+  --cl-recesso-bg: var(--su-yellow-100); --cl-recesso-fg: #7a5304;     --cl-recesso: var(--su-yellow);
+  --cl-ferias-bg: var(--su-blue-50);     --cl-ferias-fg: var(--su-blue-700); --cl-ferias: var(--su-blue);
+  --cl-avaliacao-bg: var(--su-orange-100); --cl-avaliacao-fg: #93400b; --cl-avaliacao: var(--su-orange);
+  --cl-recuperacao-bg: var(--gr-100);    --cl-recuperacao-fg: var(--gr-700); --cl-recuperacao: var(--gr-500);
+  --cl-evento-bg: var(--su-success-bg);  --cl-evento-fg: var(--su-success-fg); --cl-evento: var(--su-success);
+}
+.calendario-letivo .cl-feriado     { --bg: var(--cl-feriado-bg);     --fg: var(--cl-feriado-fg);     --cor: var(--cl-feriado); }
+.calendario-letivo .cl-recesso     { --bg: var(--cl-recesso-bg);     --fg: var(--cl-recesso-fg);     --cor: var(--cl-recesso); }
+.calendario-letivo .cl-ferias      { --bg: var(--cl-ferias-bg);      --fg: var(--cl-ferias-fg);      --cor: var(--cl-ferias); }
+.calendario-letivo .cl-avaliacao   { --bg: var(--cl-avaliacao-bg);   --fg: var(--cl-avaliacao-fg);   --cor: var(--cl-avaliacao); }
+.calendario-letivo .cl-recuperacao { --bg: var(--cl-recuperacao-bg); --fg: var(--cl-recuperacao-fg); --cor: var(--cl-recuperacao); }
+.calendario-letivo .cl-evento      { --bg: var(--cl-evento-bg);      --fg: var(--cl-evento-fg);      --cor: var(--cl-evento); }
+
+.cl-hero {
+  background-color: var(--su-blue-700);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.cl-ano { font-size: clamp(44px, 6vw, 72px); line-height: 0.9; letter-spacing: -0.04em; position: relative; padding-right: 10px; }
+.cl-ano::after { content: ""; position: absolute; right: -4px; top: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--su-yellow); }
+.cl-ano-btn {
+  width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.3); color: #fff; background: transparent;
+}
+.cl-ano-btn:hover { background: rgba(255, 255, 255, 0.12); }
+
+.cl-segmentos, .cl-meses {
+  display: flex; gap: 4px; padding: 4px; background: var(--surface-card);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+}
+.cl-meses { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.cl-segmentos button, .cl-meses button {
+  min-height: 40px; padding: 8px 14px; border-radius: var(--radius-sm); border: 0; background: transparent;
+  font-family: var(--font-display); font-weight: 700; font-size: var(--fs-sm); color: var(--text-muted);
+  transition: background-color var(--dur-base), color var(--dur-base);
+}
+.cl-meses button { padding: 8px 2px; }
+.cl-segmentos button:hover, .cl-meses button:hover { color: var(--su-blue); background: var(--su-blue-50); }
+.cl-segmentos button[aria-pressed="true"], .cl-meses button[aria-current="true"] { color: #fff; background: var(--su-blue); }
+
+.cl-numero {
+  width: 52px; height: 52px; display: grid; place-items: center; flex: none; border-radius: var(--radius-md);
+  background: var(--su-blue); color: #fff; font-size: 24px; font-weight: 800; letter-spacing: -0.03em;
+}
+.cl-nav {
+  width: 42px; height: 42px; display: grid; place-items: center; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-body);
+}
+.cl-nav:hover { color: var(--su-blue); border-color: var(--su-blue); }
+
+.cl-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.cl-semana {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--su-blue-700); color: #fff;
+  border-radius: var(--radius-md) var(--radius-md) 0 0; overflow: hidden;
+}
+.cl-semana div { padding: 9px 1px; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-sm); }
+.cl-semana div:first-child { color: var(--su-blue-200); }
+.cl-grade {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-left: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0 0 var(--radius-md) var(--radius-md); overflow: hidden;
+}
+.cl-dia {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; min-height: 88px;
+  padding: 7px; text-align: left; overflow: hidden; background: var(--surface-card);
+  border: 0; border-top: 1px solid var(--border-subtle); border-right: 1px solid var(--border-subtle);
+}
+.cl-dia.cl-vazio, .cl-dia.cl-domingo { background: var(--gr-50); }
+.cl-dia.cl-domingo { color: var(--text-faint); }
+.cl-dia.cl-fechado { background: var(--bg); color: var(--fg); }
+.cl-dia:not(.cl-vazio):hover { box-shadow: inset 0 0 0 2px var(--su-blue); z-index: 1; }
+.cl-dia[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--su-blue); z-index: 2; }
+.cl-dia.cl-hoje .cl-data { color: var(--su-blue); text-decoration: underline; text-underline-offset: 3px; }
+.cl-data { display: flex; align-items: center; justify-content: space-between; width: 100%; font-family: var(--font-display); font-weight: 700; font-size: 15px; line-height: 1.1; }
+.cl-dia:not(.cl-domingo):not(.cl-fechado) .cl-data { color: var(--text-strong); }
+.cl-regular .cl-data::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--gr-300); }
+.cl-pontos { display: flex; flex-wrap: wrap; gap: 3px; }
+.cl-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); flex: none; }
+.cl-rotulo { display: block; max-width: 100%; font-size: var(--fs-2xs); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.cl-tag { width: 100%; padding: 3px 5px; border-radius: var(--radius-xs); background: var(--bg); color: var(--fg); }
+.cl-cont { font-weight: 400; color: var(--text-muted); }
+
+.cl-legenda { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; }
+.cl-legenda span { display: flex; align-items: center; gap: 7px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.cl-legenda i { width: 10px; height: 10px; border-radius: 3px; background: var(--cor); flex: none; }
+
+.cl-agenda { border-left: 1px solid var(--border-subtle); padding-left: 20px; min-width: 0; }
+.cl-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-md); font-size: var(--fs-sm); line-height: 1.35;
+}
+.cl-item-data { padding: 4px 7px; border-radius: var(--radius-sm); background: var(--bg); color: var(--fg); font-weight: 700; font-size: var(--fs-xs); white-space: nowrap; }
+
+@media (max-width: 1060px) {
+  .cl-colunas { grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; }
+  .cl-agenda { padding-left: 14px; }
+  .cl-dia { min-height: 76px; padding: 5px; }
+}
+@media (max-width: 760px) {
+  .cl-meses { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .cl-segmentos { width: 100%; }
+  .cl-segmentos button { flex: 1; padding: 8px 4px; }
+  .cl-colunas { display: block; }
+  .cl-agenda { border-left: 0; border-top: 1px solid var(--border-subtle); padding: 16px 0 0; margin-top: 16px; }
+  .cl-dia { min-height: 52px; padding: 5px; }
+  .cl-rotulo { display: none; }
+}

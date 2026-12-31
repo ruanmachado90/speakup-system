@@ -32,9 +32,11 @@ export function useExAlunosComNotas(atuais = [], gradesMap = {}) {
 }
 
 // ── 3 categorias fixas ────────────────────────────────────────────────────────
-// Written = 50pts, Listening = 30pts, Speaking = 20pts → total 100pts
+// Reading & Use of English = 50pts, Listening = 30pts, Speaking = 20pts → total 100pts
+// ("Written" até 31/12/2026: o Ruan trocou porque é formato de prova e a prova não tem Writing;
+//  o tipo continua 'written' e o prefixo W, para as provas e notas já lançadas não mudarem.)
 export const CATEGORIAS = [
-  { tipo: 'written',   label: 'Written',   labelPt: 'Escrita', max: 50, prefix: 'W', bg: '#0e48fe', bgMedia: '#0b3ad4' },
+  { tipo: 'written',   label: 'Reading & Use of English', labelPt: 'Leitura e Gramática', max: 50, prefix: 'W', bg: '#0e48fe', bgMedia: '#0b3ad4' },
   { tipo: 'listening', label: 'Listening', labelPt: 'Áudio',   max: 30, prefix: 'L', bg: '#0284c7', bgMedia: '#0369a1' },
   { tipo: 'speaking',  label: 'Speaking',  labelPt: 'Oral',    max: 20, prefix: 'S', bg: '#6366f1', bgMedia: '#4f46e5' },
 ];

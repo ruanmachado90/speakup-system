@@ -23,7 +23,7 @@ export function mensagemBoletimWhatsApp({ student, turmaInfo, totalFinal, anoAtu
   if (totalFinal != null) linhas.push(`*Resultado final:* ${Math.round(totalFinal)}/100 (conceito ${conc(totalFinal)})`);
   if (turma || professor || totalFinal != null) linhas.push('');
   linhas.push(
-    'No boletim estão as notas de Written, Listening e Speaking de cada semestre e o conceito final. Se tiverem qualquer dúvida sobre o desempenho, é só falar com a gente por aqui.',
+    'No boletim estão as notas de Reading & Use of English, Listening e Speaking de cada semestre e o conceito final. Se tiverem qualquer dúvida sobre o desempenho, é só falar com a gente por aqui.',
     '',
     `Agradecemos a parceria e a confiança ao longo de ${anoAtual}!`,
     '',

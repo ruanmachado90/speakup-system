@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useCallback, useMemo, useState } from 'react';
-import { X, Search, AlertTriangle, Loader2, RefreshCw, CalendarClock } from 'lucide-react';
-import { NIVEIS, DIAS_DISPONIVEIS, CURSOS, BOOKS_POR_CURSO, DEFAULT_MAX_ALUNOS, DEFAULT_TOTAL_AULAS } from '../../constants/turmasConfig';
+import { X, Search, AlertTriangle, Loader2, CalendarClock, Tag } from 'lucide-react';
+import { NIVEIS, DIAS_DISPONIVEIS, CURSOS, BOOKS_POR_CURSO, CURSOS_COM_COMPLEMENTO, HORAS_VIP } from '../../constants/turmasConfig';
 import { calcularPrevisaoAulas } from '../../utils/calendarioLetivo';
 import { useCalendarioLetivo } from '../../hooks/useCalendarioLetivo';
 import { outrasTurmasDoAluno } from '../../utils/movimentacaoTurma';
@@ -27,7 +27,10 @@ export default function TurmasForm({
   selectedAlunos,
   searchAluno,
   alunosFiltrados,
-  nomeSugerido,
+  nomeFinal = '',
+  nomeRepetido = false,
+  turmaAntigaSemCurso = false,
+  complementoSugerido = '',
   onClose,
   onSave,
   onFormChange,
@@ -38,7 +41,10 @@ export default function TurmasForm({
   const firstFocusRef = useRef(null);
   const modalRef = useRef(null);
 
-  const anoAtual = new Date().getFullYear();
+  // Em dezembro as turmas novas já são do ano seguinte: a previsão usa o
+  // calendário letivo do próximo ano.
+  const hoje = new Date();
+  const anoAtual = hoje.getMonth() === 11 ? hoje.getFullYear() + 1 : hoje.getFullYear();
   const { dados: calendarioAno, loading: loadingCalendario } = useCalendarioLetivo(anoAtual);
   const previsao = useMemo(
     () => calcularPrevisaoAulas(form.horarios, calendarioAno),
@@ -119,6 +125,9 @@ export default function TurmasForm({
 
   if (!isOpen) return null;
 
+  const usaComplemento = CURSOS_COM_COMPLEMENTO.includes(form.curso);
+  const books = BOOKS_POR_CURSO[form.curso] || [];
+
   const inputCls = (field) =>
     `w-full border rounded-lg px-3 py-2 transition-colors focus:outline-none focus:ring-2 ${
       formErrors[field]
@@ -151,16 +160,22 @@ export default function TurmasForm({
           </button>
         </div>
 
-        {/* Curso + Book — usados para gerar o nome da turma automaticamente */}
+        {/* Curso + Book (ou aluno/empresa) — formam o nome da turma ao salvar */}
         <div className="grid grid-cols-2 gap-4 mb-4">
           <div>
             <label htmlFor="turma-curso" className="block text-sm font-semibold mb-1.5">
-              Curso
+              Curso {!turmaAntigaSemCurso && '*'} <FieldError field="curso" formErrors={formErrors} />
             </label>
             <select
+              ref={firstFocusRef}
               id="turma-curso"
               value={form.curso || ''}
-              onChange={(e) => onFormChange({ ...form, curso: e.target.value, book: '' })}
+              onChange={(e) => {
+                const curso = e.target.value;
+                const books = BOOKS_POR_CURSO[curso] || [];
+                onFormChange({ ...form, curso, book: books.length === 1 ? books[0] : '' });
+                clearFieldError('curso');
+              }}
               className={inputCls('curso')}
               disabled={saving}
             >
@@ -179,51 +194,61 @@ export default function TurmasForm({
               value={form.book || ''}
               onChange={(e) => onFormChange({ ...form, book: e.target.value })}
               className={inputCls('book')}
-              disabled={saving || !form.curso}
+              disabled={saving || !form.curso || books.length === 0}
             >
-              <option value="">{form.curso ? 'Selecione o book' : 'Escolha o curso primeiro'}</option>
-              {(BOOKS_POR_CURSO[form.curso] || []).map((b) => (
+              <option value="">{!form.curso ? 'Escolha o curso primeiro' : books.length ? 'Selecione o book' : 'Sem book'}</option>
+              {books.map((b) => (
                 <option key={b} value={b}>{b}</option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Linha 1: Nome + Nível */}
-        <div className="grid grid-cols-2 gap-4 mb-4">
-          <div>
-            <label htmlFor="turma-nome" className="block text-sm font-semibold mb-1.5">
-              Nome da Turma * <FieldError field="nome" formErrors={formErrors} />
-            </label>
-            <div className="flex items-center gap-1.5">
+        {/* VIP: horas por semana. VIP, reforço, conversação e in company: aluno/empresa no nome. */}
+        {usaComplemento && (
+          <div className="grid grid-cols-2 gap-4 mb-4">
+            {form.curso === 'VIP' && (
+              <div>
+                <label htmlFor="turma-horas-vip" className="block text-sm font-semibold mb-1.5">
+                  Horas por semana * <FieldError field="horasVip" formErrors={formErrors} />
+                </label>
+                <select
+                  id="turma-horas-vip"
+                  value={form.horasVip || ''}
+                  onChange={(e) => { onFormChange({ ...form, horasVip: e.target.value }); clearFieldError('horasVip'); }}
+                  className={inputCls('horasVip')}
+                  disabled={saving}
+                >
+                  <option value="">Selecione</option>
+                  {HORAS_VIP.map((h) => (
+                    <option key={h} value={h}>{h.toLowerCase()} por semana</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className={form.curso === 'VIP' ? '' : 'col-span-2'}>
+              <label htmlFor="turma-complemento" className="block text-sm font-semibold mb-1.5">
+                {form.curso === 'IN COMPANY' ? 'Empresa' : 'Aluno(s)'} <FieldError field="complemento" formErrors={formErrors} />
+              </label>
               <input
-                ref={firstFocusRef}
-                id="turma-nome"
+                id="turma-complemento"
                 type="text"
-                value={form.nome}
-                onChange={(e) => {
-                  onFormChange({ ...form, nome: e.target.value });
-                  clearFieldError('nome');
-                }}
-                className={inputCls('nome')}
-                placeholder="Selecione curso e book, ou digite"
+                value={form.complemento || ''}
+                onChange={(e) => { onFormChange({ ...form, complemento: e.target.value }); clearFieldError('complemento'); }}
+                className={inputCls('complemento')}
+                placeholder={complementoSugerido || (form.curso === 'IN COMPANY' ? 'Ex.: Santa Rosa' : 'Vem dos alunos adicionados')}
+                maxLength={30}
                 disabled={saving}
               />
-              {nomeSugerido && nomeSugerido !== form.nome && (
-                <button
-                  type="button"
-                  onClick={() => { onFormChange({ ...form, nome: nomeSugerido }); clearFieldError('nome'); }}
-                  disabled={saving}
-                  title={`Usar nome sugerido: ${nomeSugerido}`}
-                  className="flex-shrink-0 p-2 text-accent hover:bg-blue-50 rounded-lg transition-colors"
-                >
-                  <RefreshCw size={16} />
-                </button>
-              )}
+              <p className="text-xs text-gray-400 mt-1">
+                {form.curso === 'IN COMPANY' ? 'Nome curto da empresa.' : 'Em branco, usa o primeiro nome dos alunos da turma.'}
+              </p>
             </div>
-            <p className="text-xs text-gray-400 mt-1">Gerado automaticamente a partir do curso, book e dia — pode editar se precisar.</p>
           </div>
+        )}
 
+        {/* Nível + Professor */}
+        <div className="grid grid-cols-2 gap-4 mb-4">
           <div>
             <label htmlFor="turma-nivel" className="block text-sm font-semibold mb-1.5">
               Nível * <FieldError field="nivel" formErrors={formErrors} />
@@ -288,7 +313,8 @@ export default function TurmasForm({
                       const current = form.horarios || [];
                       const novo = selected
                         ? current.filter((h) => h.dia !== dia)
-                        : [...current, { dia, horario: '' }];
+                        // Dia novo já vem com o horário do primeiro dia (a secretaria ajusta se for diferente).
+                        : [...current, { dia, horario: current[0]?.horario || '', horarioFim: current[0]?.horarioFim || '' }];
                       const sorted = DIAS_DISPONIVEIS
                         .map((d) => novo.find((h) => h.dia === d))
                         .filter(Boolean);
@@ -347,8 +373,11 @@ export default function TurmasForm({
                             i === idx ? { ...h, horarioFim: e.target.value } : h
                           );
                           onFormChange({ ...form, horarios: novo });
+                          clearFieldError('horarios');
                         }}
-                        className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent transition-colors"
+                        className={`border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent transition-colors ${
+                          !entry.horarioFim && formErrors.horarios ? 'border-red-300' : 'border-gray-300'
+                        }`}
                         disabled={saving}
                       />
                     </div>
@@ -393,7 +422,7 @@ export default function TurmasForm({
               type="number"
               value={form.maxAlunos}
               onChange={(e) => {
-                onFormChange({ ...form, maxAlunos: parseInt(e.target.value, 10) || DEFAULT_MAX_ALUNOS });
+                onFormChange({ ...form, maxAlunos: e.target.value === '' ? '' : parseInt(e.target.value, 10) });
                 clearFieldError('maxAlunos');
               }}
               className={inputCls('maxAlunos')}
@@ -409,12 +438,23 @@ export default function TurmasForm({
               id="turma-total-aulas"
               type="number"
               value={form.totalAulas}
-              onChange={(e) => onFormChange({ ...form, totalAulas: parseInt(e.target.value, 10) || DEFAULT_TOTAL_AULAS })}
+              onChange={(e) => onFormChange({ ...form, totalAulas: e.target.value === '' ? '' : parseInt(e.target.value, 10) })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent transition-colors"
               min="1" max="200" placeholder="40"
               disabled={saving}
             />
-            <p className="text-xs text-gray-400 mt-1">Quantidade total de aulas planejadas</p>
+            {previsao && previsao.aulas > 0 && Number(form.totalAulas) !== previsao.aulas ? (
+              <button
+                type="button"
+                onClick={() => onFormChange({ ...form, totalAulas: previsao.aulas })}
+                disabled={saving}
+                className="text-xs text-accent hover:underline mt-1"
+              >
+                Usar a previsão do calendário: {previsao.aulas} aulas
+              </button>
+            ) : (
+              <p className="text-xs text-gray-400 mt-1">Quantidade total de aulas planejadas</p>
+            )}
           </div>
         </div>
 
@@ -433,7 +473,7 @@ export default function TurmasForm({
             disabled={saving}
           />
           <p className="text-xs text-gray-400 mt-1">
-            Ex.: 1x/semana de 1h = 4h/mês · 2x/semana = 8h/mês. Usado para calcular o custo do professor por turma.
+            Calculado pelos horários (horas por semana x 4). Pode mudar se precisar. Usado no custo do professor por turma.
           </p>
         </div>
 
@@ -456,7 +496,7 @@ export default function TurmasForm({
             />
             {searchAluno && alunosFiltrados.length > 0 && (
               <div className="absolute top-full left-0 right-0 bg-white border border-t-0 rounded-b-lg max-h-40 overflow-y-auto z-10 shadow-lg">
-                {alunosFiltrados.slice(0, 5).map((aluno) => (
+                {alunosFiltrados.slice(0, 8).map((aluno) => (
                   <button
                     key={aluno.id}
                     onClick={() => onAdicionarAluno(aluno)}
@@ -520,8 +560,22 @@ export default function TurmasForm({
           </div>
         )}
 
-        {/* Botões */}
-        <div className="flex justify-end gap-3 pt-2 border-t border-gray-100">
+        {/* Prévia do nome + botões. O nome é montado e gravado ao clicar em
+            Criar turma / Salvar (padrão A: curso + book · dias hora). */}
+        <div className="sticky bottom-0 -mx-6 -mb-6 px-6 py-4 bg-white border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-gray-500 flex items-center gap-1"><Tag size={12} /> Vai se chamar <FieldError field="nome" formErrors={formErrors} /></p>
+            <p className="font-semibold text-gray-900 truncate" title={nomeFinal}>
+              {nomeFinal || <span className="text-gray-400 font-normal">escolha o curso e os dias</span>}
+            </p>
+            {nomeRepetido && (
+              <p className="text-xs text-amber-600">Já existe uma turma com esse nome, então o professor entrou no final.</p>
+            )}
+            {turmaAntigaSemCurso && (
+              <p className="text-xs text-amber-600">Turma antiga sem curso: escolha o curso para o nome entrar no padrão.</p>
+            )}
+          </div>
+          <div className="flex gap-3">
           <button
             onClick={onClose}
             disabled={saving}
@@ -537,6 +591,7 @@ export default function TurmasForm({
             {saving && <Loader2 size={16} className="animate-spin" />}
             {editingTurma ? 'Salvar Alterações' : 'Criar Turma'}
           </button>
+          </div>
         </div>
       </div>
     </div>

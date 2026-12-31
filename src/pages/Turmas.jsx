@@ -6,9 +6,13 @@ import {
 
 import {
   NIVEIS, DIAS_DISPONIVEIS, NIVEL_POR_CURSO_BOOK,
-  DEFAULT_MAX_ALUNOS, DEFAULT_TOTAL_AULAS,
+  DEFAULT_MAX_ALUNOS, DEFAULT_TOTAL_AULAS, CURSOS_COM_COMPLEMENTO, MAX_ALUNOS_POR_CURSO, VIP_LEGADO,
 } from '../constants/turmasConfig';
-import { normalizarDias, calcularHorasSemanaisTurma, normalizarString, escapeHtml, gerarNomeTurma } from '../utils/turmas';
+import {
+  normalizarDias, calcularHorasSemanaisTurma, escapeHtml, normalizarString,
+  gerarNomeTurma, nomeTurmaUnico, complementoDosAlunos, horasMensaisDosHorarios,
+} from '../utils/turmas';
+import { validateForm, formatarHorarios, extrairDias, gerarDiasAulaMes } from '../utils/turmasForm';
 import { aulasDoAno, anoLetivoAtual } from '../utils/aulas';
 import { useTurmas } from '../hooks/useTurmas';
 import { useProfessores } from '../hooks/useProfessores';
@@ -34,61 +38,9 @@ function showToastMsg(message, type) {
 }
 
 const FORM_INICIAL = {
-  nome: '', curso: '', book: '', nivel: '', professor: '', horarios: [],
+  nome: '', curso: '', book: '', complemento: '', horasVip: '', nivel: '', professor: '', horarios: [],
   maxAlunos: DEFAULT_MAX_ALUNOS, totalAulas: DEFAULT_TOTAL_AULAS, horasMensais: 4,
 };
-
-function validateForm(form, nomesProfessores) {
-  const errors = {};
-  if (!form.nome?.trim()) errors.nome = 'Nome da turma é obrigatório';
-  else if (form.nome.length < 3) errors.nome = 'Nome deve ter pelo menos 3 caracteres';
-  else if (form.nome.length > 50) errors.nome = 'Nome muito longo (máx. 50 caracteres)';
-  if (!form.nivel) errors.nivel = 'Selecione um nível';
-  else if (!NIVEIS.includes(form.nivel)) errors.nivel = 'Nível inválido';
-  if (!form.professor) errors.professor = 'Selecione um professor';
-  else if (!nomesProfessores.includes(form.professor)) errors.professor = 'Professor inválido';
-  if (!form.horarios?.length) errors.horarios = 'Selecione ao menos um dia com horário';
-  else if (form.horarios.some(function(h) { return !h.horario; })) errors.horarios = 'Informe o horário de cada dia selecionado';
-  if (form.maxAlunos < 1 || form.maxAlunos > 30) errors.maxAlunos = 'Máximo de alunos deve ser entre 1 e 30';
-  return errors;
-}
-
-// Converte array de horarios para string legível para exibição
-function formatarHorarios(horarios) {
-  if (!horarios?.length) return '';
-  const fmt = (h) => h.dia + ' ' + h.horario + (h.horarioFim ? ' – ' + h.horarioFim : '');
-  if (horarios.length === 1) return fmt(horarios[0]);
-  return horarios.map(function(h) {
-    return h.dia.slice(0, 3) + ' ' + h.horario + (h.horarioFim ? '–' + h.horarioFim : '');
-  }).join(' · ');
-}
-
-// Extrai string de dias a partir do array de horarios (para funções legadas)
-function extrairDias(horarios) {
-  if (!horarios?.length) return '';
-  return horarios.map(function(h) { return h.dia; }).join(', ');
-}
-
-const DIA_NUM_MAP = {
-  domingo: 0,
-  segunda: 1, 'segunda-feira': 1,
-  terca: 2, 'terça': 2, 'terca-feira': 2, 'terça-feira': 2,
-  quarta: 3, 'quarta-feira': 3,
-  quinta: 4, 'quinta-feira': 4,
-  sexta: 5, 'sexta-feira': 5,
-  sabado: 6, 'sábado': 6,
-};
-
-function gerarDiasAulaMes(turma, mes, ano) {
-  if (!turma.dias) return [];
-  const nums = turma.dias.split(',').map(function(d) { return DIA_NUM_MAP[normalizarString(d)]; }).filter(function(n) { return n !== undefined; });
-  const dias = [];
-  const ultimo = new Date(ano, mes + 1, 0).getDate();
-  for (let d = 1; d <= ultimo; d++) {
-    if (nums.includes(new Date(ano, mes, d).getDay())) dias.push(d);
-  }
-  return dias;
-}
 
 export default function Turmas({ students }) {
   const alunosProp = students || [];
@@ -110,14 +62,15 @@ export default function Turmas({ students }) {
   const [expandedProfessores, setExpandedProfessores] = useState(new Set());
   const [copiedLink, setCopiedLink] = useState(null);
   const [filtros, setFiltros] = useState({ professor: 'all', dia: 'all', nivel: 'all' });
-  const [nomeAuto, setNomeAuto] = useState(''); // último nome sugerido automaticamente (curso+book+dia)
   const [nivelAuto, setNivelAuto] = useState(''); // último nível sugerido automaticamente (curso+book)
+  const [horasAuto, setHorasAuto] = useState(null); // últimas horas/mês calculadas pelos horários
+  const [maxAuto, setMaxAuto] = useState(null); // último máximo de alunos sugerido pelo curso
 
   const alunosAtivos = useMemo(function() { return alunosProp.filter(function(a) { return a.status !== 'cancelado'; }); }, [alunosProp]);
 
   const alunosFiltrados = useMemo(function() {
-    const s = searchAluno.toLowerCase();
-    return alunosAtivos.filter(function(a) { return a.name && a.name.toLowerCase().includes(s); });
+    const s = normalizarString(searchAluno); // "joao" acha "João"
+    return alunosAtivos.filter(function(a) { return a.name && normalizarString(a.name).includes(s); });
   }, [alunosAtivos, searchAluno]);
 
   const turmasFiltradas = useMemo(function() {
@@ -178,8 +131,9 @@ export default function Turmas({ students }) {
     setEditingTurma(null);
     setShowModal(false);
     setFormErrors({});
-    setNomeAuto('');
     setNivelAuto('');
+    setHorasAuto(null);
+    setMaxAuto(null);
   }, []);
 
   const abrirNovoModal = useCallback(function() {
@@ -187,8 +141,9 @@ export default function Turmas({ students }) {
     setForm(FORM_INICIAL);
     setSelectedAlunos([]);
     setFormErrors({});
-    setNomeAuto('');
     setNivelAuto('');
+    setHorasAuto(4);
+    setMaxAuto(DEFAULT_MAX_ALUNOS);
     setShowModal(true);
   }, []);
 
@@ -202,7 +157,9 @@ export default function Turmas({ students }) {
       horarios = diasArr.map(function(dia) { return { dia: dia, horario: horarioInicio }; });
     }
     setForm({
-      nome: turma.nome, curso: turma.curso || '', book: turma.book || '',
+      // VIP 1 / VIP 2 antigos viram VIP com 1h / 2h por semana.
+      nome: turma.nome, curso: VIP_LEGADO[turma.curso] ? 'VIP' : (turma.curso || ''), book: turma.book || '',
+      complemento: turma.complemento || '', horasVip: turma.horasVip || VIP_LEGADO[turma.curso] || '',
       nivel: turma.nivel, professor: turma.professor,
       horarios: horarios,
       maxAlunos: turma.maxAlunos || DEFAULT_MAX_ALUNOS, totalAulas: turma.totalAulas || DEFAULT_TOTAL_AULAS,
@@ -210,15 +167,30 @@ export default function Turmas({ students }) {
     });
     setSelectedAlunos(turma.alunosIds && turma.alunosIds.length ? alunosProp.filter(function(s) { return turma.alunosIds.includes(s.id); }) : []);
     setFormErrors({});
-    setNomeAuto('');
     setNivelAuto('');
+    // Horas/mês só se recalculam sozinhas se o valor gravado já era o da conta.
+    setHorasAuto(horasMensaisDosHorarios(horarios) === (turma.horasMensais ?? 4) ? (turma.horasMensais ?? 4) : null);
+    setMaxAuto(null);
     setShowModal(true);
   }, [alunosProp]);
 
-  // Nome sugerido a partir de curso + book + dias + horário + professor (padroniza o nome da turma).
-  const nomeSugerido = useMemo(function() {
-    return gerarNomeTurma({ curso: form.curso, book: form.book, horarios: form.horarios, professor: form.professor });
-  }, [form.curso, form.book, form.horarios, form.professor]);
+  // Aluno/empresa que entra no nome de VIP, reforço, conversação e in company:
+  // o que a secretaria digitou ou, se vazio, os primeiros nomes dos alunos.
+  const complementoEfetivo = useMemo(function() {
+    return (form.complemento || '').trim() || complementoDosAlunos(selectedAlunos);
+  }, [form.complemento, selectedAlunos]);
+
+  const turmaAntigaSemCurso = !!(editingTurma && !form.curso);
+
+  // Nome que vai ser gravado ao clicar em Criar turma / Salvar (padrão A).
+  // Turma antiga sem curso mantém o nome que tem até alguém escolher o curso.
+  const nomeGerado = useMemo(function() {
+    return gerarNomeTurma({ curso: form.curso, book: form.book, complemento: complementoEfetivo, horarios: form.horarios, horasVip: form.horasVip });
+  }, [form.curso, form.book, complementoEfetivo, form.horarios, form.horasVip]);
+  const nomeFinal = useMemo(function() {
+    if (turmaAntigaSemCurso) return form.nome || '';
+    return nomeTurmaUnico(nomeGerado, { professor: form.professor, turmas: turmas, ignorarId: editingTurma ? editingTurma.id : null });
+  }, [turmaAntigaSemCurso, form.nome, nomeGerado, form.professor, turmas, editingTurma]);
 
   const handleFormChange = useCallback(function(newForm) {
     if (newForm._clearError) {
@@ -229,28 +201,37 @@ export default function Turmas({ students }) {
       setForm(rest);
       return;
     }
-    const sugestaoNome = gerarNomeTurma({ curso: newForm.curso, book: newForm.book, horarios: newForm.horarios, professor: newForm.professor });
     const mudouCursoOuBook = newForm.curso !== form.curso || newForm.book !== form.book;
     const mudaramHorarios = JSON.stringify(newForm.horarios) !== JSON.stringify(form.horarios);
-    const mudouProfessor = newForm.professor !== form.professor;
     let atualizado = newForm;
 
-    // Só substitui o nome automaticamente se o usuário não tiver digitado algo próprio.
-    if (sugestaoNome && (mudouCursoOuBook || mudaramHorarios || mudouProfessor) && (!newForm.nome || newForm.nome === nomeAuto)) {
-      atualizado = Object.assign({}, atualizado, { nome: sugestaoNome });
-      setNomeAuto(sugestaoNome);
-    }
-
-    // Idem pro Nível — só entra automaticamente se curso/book mudou e o campo
-    // está vazio ou ainda tem o valor sugerido anteriormente (KIDS não tem mapa, fica manual).
+    // Nível entra sozinho se curso/book mudou e o campo está vazio ou ainda tem
+    // o valor sugerido antes (KIDS não tem mapa, fica manual).
     const sugestaoNivel = (NIVEL_POR_CURSO_BOOK[newForm.curso] || {})[newForm.book] || '';
-    if (sugestaoNivel && mudouCursoOuBook && (!newForm.nivel || newForm.nivel === nivelAuto)) {
+    if (mudouCursoOuBook && (!newForm.nivel || newForm.nivel === nivelAuto)) {
+      // Sem sugestão para o curso novo, limpa o nível que veio do curso anterior.
       atualizado = Object.assign({}, atualizado, { nivel: sugestaoNivel });
       setNivelAuto(sugestaoNivel);
     }
 
+    // Horas/mês acompanham os horários enquanto a secretaria não digitar outro valor.
+    if (mudaramHorarios && (newForm.horasMensais === '' || newForm.horasMensais === horasAuto)) {
+      const horas = horasMensaisDosHorarios(newForm.horarios);
+      if (horas > 0) {
+        atualizado = Object.assign({}, atualizado, { horasMensais: horas });
+        setHorasAuto(horas);
+      }
+    }
+
+    // Máximo de alunos sugerido pelo curso (VIP, reforço e conversação começam em 1).
+    if (newForm.curso !== form.curso && (newForm.maxAlunos === maxAuto || newForm.maxAlunos === '')) {
+      const sugestaoMax = MAX_ALUNOS_POR_CURSO[newForm.curso] || DEFAULT_MAX_ALUNOS;
+      atualizado = Object.assign({}, atualizado, { maxAlunos: sugestaoMax });
+      setMaxAuto(sugestaoMax);
+    }
+
     setForm(atualizado);
-  }, [form, nomeAuto, nivelAuto]);
+  }, [form, nivelAuto, horasAuto, maxAuto]);
 
   const adicionarAluno = useCallback(function(aluno) {
     setSelectedAlunos(function(prev) { return prev.find(function(a) { return a.id === aluno.id; }) ? prev : [...prev, aluno]; });
@@ -262,7 +243,7 @@ export default function Turmas({ students }) {
   }, []);
 
   const salvarTurma = useCallback(async function(opcoes) { // opcoes.manterNasDuas: alunos que não saem das outras turmas
-    const errors = validateForm(form, professoresAtivos.map(function(p) { return p.nome; }));
+    const errors = validateForm(form, professoresAtivos.map(function(p) { return p.nome; }), { nomeFinal: nomeFinal, complemento: complementoEfetivo, turmaAntigaSemCurso: turmaAntigaSemCurso });
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       showToastMsg('Corrija os erros no formulário', 'error');
@@ -271,7 +252,10 @@ export default function Turmas({ students }) {
     var professorSelecionado = professoresAtivos.find(function(p) { return p.nome === form.professor; });
     var horarios = form.horarios || [];
     var turmaData = {
-      nome: form.nome.trim(), curso: form.curso || '', book: form.book || '',
+      // Nome montado agora, no fechamento da turma (padrão A).
+      nome: nomeFinal.trim(), curso: form.curso || '', book: form.book || '',
+      complemento: CURSOS_COM_COMPLEMENTO.includes(form.curso) ? (form.complemento || '').trim() : '',
+      horasVip: form.curso === 'VIP' ? (form.horasVip || '') : '',
       professor: form.professor, professorId: professorSelecionado ? professorSelecionado.id : null,
       nivel: form.nivel,
       horarios: horarios,
@@ -302,7 +286,7 @@ export default function Turmas({ students }) {
     } finally {
       setSaving(false);
     }
-  }, [form, selectedAlunos, editingTurma, verificarDuplicata, criarTurma, editarTurma, handleError, resetForm, professoresAtivos]);
+  }, [form, selectedAlunos, editingTurma, verificarDuplicata, criarTurma, editarTurma, handleError, resetForm, professoresAtivos, nomeFinal, complementoEfetivo, turmaAntigaSemCurso]);
 
   const handleDeleteTurma = useCallback(async function(turma) {
     const confirmed = await requestConfirm({
@@ -458,7 +442,6 @@ export default function Turmas({ students }) {
                 <tr className="bg-accent text-xs font-semibold text-white uppercase tracking-wider">
                   <th className="px-4 py-3 text-left w-6" />
                   <th className="px-4 py-3 text-left">Turma</th>
-                  <th className="px-4 py-3 text-left">Professor</th>
                   <th className="px-4 py-3 text-left">Dias</th>
                   <th className="px-4 py-3 text-left">Horário</th>
                   <th className="px-4 py-3 text-center">Alunos</th>
@@ -495,8 +478,10 @@ export default function Turmas({ students }) {
                             <span className="font-semibold text-gray-900">{turma.nome}</span>
                             <span className={'px-2 py-0.5 rounded text-xs font-semibold ' + nivelColor}>{turma.nivel}</span>
                           </div>
+                          {/* Professor embaixo do nome (vem do cadastro da turma, então
+                              acompanha a troca de professor sem mudar o nome). */}
+                          <p className="text-xs text-gray-500 mt-0.5">{turma.professor || 'Sem professor'}</p>
                         </td>
-                        <td className="px-4 py-3 text-gray-700">{turma.professor}</td>
                         <td className="px-4 py-3 text-gray-600" colSpan={2}>
                           {turma.horarios?.length ? (
                             <div className="flex flex-wrap gap-1.5">
@@ -551,7 +536,7 @@ export default function Turmas({ students }) {
                       </tr>
                       {isExpanded && (
                         <tr className="bg-gray-50">
-                          <td colSpan={10} className="px-6 py-4">
+                          <td colSpan={9} className="px-6 py-4">
                             {alunosDaTurma.length > 0 ? (
                               <div className="space-y-3">
                                 <div className="flex items-center justify-between">
@@ -650,7 +635,10 @@ export default function Turmas({ students }) {
         selectedAlunos={selectedAlunos}
         searchAluno={searchAluno}
         alunosFiltrados={alunosFiltrados}
-        nomeSugerido={nomeSugerido}
+        nomeFinal={nomeFinal}
+        nomeRepetido={!turmaAntigaSemCurso && !!nomeGerado && nomeFinal !== nomeGerado}
+        turmaAntigaSemCurso={turmaAntigaSemCurso}
+        complementoSugerido={complementoDosAlunos(selectedAlunos)}
         onClose={resetForm}
         onSave={salvarTurma}
         onFormChange={handleFormChange}

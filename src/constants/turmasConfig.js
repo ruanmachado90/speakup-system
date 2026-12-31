@@ -8,20 +8,38 @@ export const PROFESSORES = [
 
 export const NIVEIS = ['A1', 'A2', 'A2+', 'B1', 'B1+', 'B2', 'B2+', 'C1'];
 
-// Catálogo de cursos/livros didáticos — usado para padronizar o nome da turma
-// automaticamente (curso + book + dia), em vez de digitar o nome livremente.
-export const CURSOS = ['KIDS', 'TEENS', 'GENERAL ENGLISH', 'BUSINESS', 'VIP 1', 'VIP 2', 'REFORÇO ESCOLAR'];
+// Catálogo de cursos/livros didáticos — usado para montar o nome padronizado
+// da turma (padrão A: curso + book · dias hora) na hora de salvar.
+export const CURSOS = ['KIDS', 'TEENS', 'GENERAL ENGLISH', 'BUSINESS', 'CAMBRIDGE', 'VIP', 'IN COMPANY', 'CONVERSAÇÃO', 'REFORÇO ESCOLAR'];
 export const BOOKS_POR_CURSO = {
   'KIDS': [1, 2, 3, 4],
   'TEENS': [1, 2, 3, 4, 5, 6],
   'GENERAL ENGLISH': [1, 2, 3, 4, 5, 6],
   'BUSINESS': [1, 2, 3, 4, 5, 6],
-  'VIP 1': [1, 2, 3, 4, 5, 6],
-  'VIP 2': [1, 2, 3, 4, 5, 6],
-  // Reforço não tem progressão de "book" — só uma opção fixa, pra manter o
-  // mesmo esquema curso+book usado na geração automática do nome da turma.
+  'CAMBRIDGE': ['B1 PRELIMINARY', 'B2 FIRST', 'C1 ADVANCED', 'C2 PROFICIENCY'],
+  // VIP é um curso só; a carga semanal vai em HORAS_VIP (antes eram VIP 1 e VIP 2).
+  'VIP': [1, 2, 3, 4, 5, 6],
+  'VIP 1': [1, 2, 3, 4, 5, 6], // legado: turmas/alunos antigos
+  'VIP 2': [1, 2, 3, 4, 5, 6], // legado: turmas/alunos antigos
+  // Cursos sem progressão de book: o nome usa o aluno/empresa no lugar do book.
+  'IN COMPANY': [],
+  'CONVERSAÇÃO': [],
+  // Reforço não tem progressão de "book" — só uma opção fixa (turmas antigas
+  // foram gravadas com book 1).
   'REFORÇO ESCOLAR': [1],
 };
+
+// Cursos em que o nome da turma leva o aluno (VIP, reforço, conversação) ou a
+// empresa (in company) no lugar do book: "VIP 1 · BRENDA · QUA 18:00".
+export const CURSOS_COM_COMPLEMENTO = ['VIP', 'IN COMPANY', 'CONVERSAÇÃO', 'REFORÇO ESCOLAR'];
+
+// Carga semanal do VIP (dropdown no modal de turma). Entra no nome: "VIP 1H · BRENDA · QUA 18:00".
+export const HORAS_VIP = ['1H', '1H30', '2H', '3H', '4H'];
+// Turmas antigas: VIP 1 = 1h por semana, VIP 2 = 2h por semana.
+export const VIP_LEGADO = { 'VIP 1': '1H', 'VIP 2': '2H' };
+
+// Máximo de alunos sugerido ao escolher o curso (a secretaria pode mudar).
+export const MAX_ALUNOS_POR_CURSO = { 'VIP': 1, 'REFORÇO ESCOLAR': 1, 'CONVERSAÇÃO': 1 };
 
 // Nível CEFR correspondente a cada book — usado pra preencher o campo Nível
 // automaticamente. KIDS não tem correspondência CEFR definida, então fica de

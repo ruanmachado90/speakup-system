@@ -274,7 +274,7 @@ body{display:flex;align-items:flex-start;justify-content:center;padding:16px;min
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
             Critérios de Avaliação
           </div>
-          <div class="cr-item"><div class="cr-ico wr">${svgW}</div><div class="cr-txt"><strong>Written (50 pts)</strong> — Vocabulary, Grammar, Reading e Use of English.</div></div>
+          <div class="cr-item"><div class="cr-ico wr">${svgW}</div><div class="cr-txt"><strong>Reading &amp; Use of English (50 pts)</strong> — Vocabulary, Grammar, Reading e Use of English.</div></div>
           <div class="cr-item"><div class="cr-ico li">${svgL}</div><div class="cr-txt"><strong>Listening (30 pts)</strong> — Compreensão de áudio: diálogos e narrações.</div></div>
           <div class="cr-item"><div class="cr-ico sp">${svgS}</div><div class="cr-txt"><strong>Speaking (20 pts)</strong> — Avaliação oral em dupla: fluência e desenvoltura.</div></div>
         </div>

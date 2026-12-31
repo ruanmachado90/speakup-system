@@ -249,7 +249,7 @@ export function buildBoletimBody({ student, turmaInfo, notas, total1, total2, to
 <div class="bottom-grid">
   <div class="bottom-card">
     <div class="bc-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Critérios de Avaliação</div>
-    <div class="crit-item"><div class="crit-icon ci-w">${CAT_ICONS.written}</div><div class="crit-text"><strong>Written Test (50 pts)</strong> — Vocabulary, Grammar, Reading e Use of English. Aplicada ao término de cada unidade.</div></div>
+    <div class="crit-item"><div class="crit-icon ci-w">${CAT_ICONS.written}</div><div class="crit-text"><strong>Reading &amp; Use of English Test (50 pts)</strong> — Vocabulary, Grammar, Reading e Use of English. Aplicada ao término de cada unidade.</div></div>
     <div class="crit-item"><div class="crit-icon ci-l">${CAT_ICONS.listening}</div><div class="crit-text"><strong>Listening Test (30 pts)</strong> — Compreensão de áudio: diálogos, apresentações e narrações. Aplicada ao final do semestre.</div></div>
     <div class="crit-item"><div class="crit-icon ci-s">${CAT_ICONS.speaking}</div><div class="crit-text"><strong>Speaking Test (20 pts)</strong> — Avaliação oral em dupla. Critérios: argumentação, organização, espontaneidade e desenvoltura. Aplicada ao final do semestre.</div></div>
   </div>

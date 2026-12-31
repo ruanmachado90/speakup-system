@@ -110,7 +110,8 @@ export function calcularPrevisaoAulas(horarios, calendarioAno, hojeISO = formata
 
   const ano = Number((calendarioAno.fimAno || hojeISO).slice(0, 4));
   const feriados = new Set(gerarFeriadosNacionais(ano).map((f) => f.data));
-  const naoLetivos = calendarioAno.recesso || [];
+  // Recuperação não é semana de aula regular (em 2026 já caía dentro do recesso).
+  const naoLetivos = [...(calendarioAno.recesso || []), ...(calendarioAno.recuperacao || [])];
 
   const cursor = new Date(hojeISO);
   const fim = new Date(calendarioAno.fimAno);

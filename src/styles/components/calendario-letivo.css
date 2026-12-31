@@ -1,0 +1,113 @@
+/* ============================================================
+   Calendário letivo (página Calendário do gestão)
+   Mesmo desenho do "Calendário letivo 2027" aprovado pela direção,
+   dentro do padrão das telas do gestão (cabeçalho e Card do sistema):
+   grade com cabeçalho azul e cada tipo de data com a sua cor da marca.
+   ============================================================ */
+
+.calendario-letivo {
+  --cl-feriado-bg: #ffe8f0;   --cl-feriado-fg: var(--su-pink-700);    --cl-feriado: var(--su-pink);
+  --cl-recesso-bg: var(--su-yellow-100); --cl-recesso-fg: #7a5304;     --cl-recesso: var(--su-yellow);
+  --cl-ferias-bg: var(--su-blue-50);     --cl-ferias-fg: var(--su-blue-700); --cl-ferias: var(--su-blue);
+  --cl-avaliacao-bg: var(--su-orange-100); --cl-avaliacao-fg: #93400b; --cl-avaliacao: var(--su-orange);
+  --cl-recuperacao-bg: var(--gr-100);    --cl-recuperacao-fg: var(--gr-700); --cl-recuperacao: var(--gr-500);
+  --cl-evento-bg: var(--su-success-bg);  --cl-evento-fg: var(--su-success-fg); --cl-evento: var(--su-success);
+}
+.calendario-letivo .cl-feriado     { --bg: var(--cl-feriado-bg);     --fg: var(--cl-feriado-fg);     --cor: var(--cl-feriado); }
+.calendario-letivo .cl-recesso     { --bg: var(--cl-recesso-bg);     --fg: var(--cl-recesso-fg);     --cor: var(--cl-recesso); }
+.calendario-letivo .cl-ferias      { --bg: var(--cl-ferias-bg);      --fg: var(--cl-ferias-fg);      --cor: var(--cl-ferias); }
+.calendario-letivo .cl-avaliacao   { --bg: var(--cl-avaliacao-bg);   --fg: var(--cl-avaliacao-fg);   --cor: var(--cl-avaliacao); }
+.calendario-letivo .cl-recuperacao { --bg: var(--cl-recuperacao-bg); --fg: var(--cl-recuperacao-fg); --cor: var(--cl-recuperacao); }
+.calendario-letivo .cl-evento      { --bg: var(--cl-evento-bg);      --fg: var(--cl-evento-fg);      --cor: var(--cl-evento); }
+
+.cl-meses {
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--surface-card);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+}
+.cl-meses button {
+  min-height: 40px; padding: 8px 14px; border-radius: var(--radius-sm); border: 0; background: transparent;
+  font-family: var(--font-display); font-weight: 700; font-size: var(--fs-sm); color: var(--text-muted);
+  transition: background-color var(--dur-base), color var(--dur-base);
+}
+.cl-meses button { padding: 8px 2px; }
+.cl-meses button:hover { color: var(--su-blue); background: var(--su-blue-50); }
+.cl-meses button[aria-current="true"] { color: #fff; background: var(--su-blue); }
+
+.cl-numero {
+  width: 52px; height: 52px; display: grid; place-items: center; flex: none; border-radius: var(--radius-md);
+  background: var(--su-blue); color: #fff; font-size: 24px; font-weight: 800; letter-spacing: -0.03em;
+}
+.cl-nav {
+  width: 42px; height: 42px; display: grid; place-items: center; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-body);
+}
+.cl-nav:hover { color: var(--su-blue); border-color: var(--su-blue); }
+
+.cl-semana {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--su-blue-700); color: #fff;
+  border-radius: var(--radius-md) var(--radius-md) 0 0; overflow: hidden;
+}
+.cl-semana div { padding: 9px 1px; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-sm); }
+.cl-semana div:first-child { color: var(--su-blue-200); }
+.cl-grade {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-left: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0 0 var(--radius-md) var(--radius-md); overflow: hidden;
+}
+.cl-dia {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; min-height: 104px;
+  padding: 7px; text-align: left; overflow: hidden; background: var(--surface-card);
+  border: 0; border-top: 1px solid var(--border-subtle); border-right: 1px solid var(--border-subtle);
+}
+.cl-dia.cl-vazio, .cl-dia.cl-domingo { background: var(--gr-50); }
+.cl-dia.cl-domingo { color: var(--text-faint); }
+.cl-dia.cl-fechado { background: var(--bg); color: var(--fg); }
+.cl-dia:not(.cl-vazio):hover { box-shadow: inset 0 0 0 2px var(--su-blue); z-index: 1; }
+.cl-dia[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--su-blue); z-index: 2; }
+.cl-dia.cl-hoje .cl-data { color: var(--su-blue); text-decoration: underline; text-underline-offset: 3px; }
+.cl-data { display: flex; align-items: center; justify-content: space-between; width: 100%; font-family: var(--font-display); font-weight: 700; font-size: 15px; line-height: 1.1; }
+.cl-dia:not(.cl-domingo):not(.cl-fechado) .cl-data { color: var(--text-strong); }
+.cl-pontos { display: flex; flex-wrap: wrap; gap: 3px; }
+.cl-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); flex: none; }
+.cl-rotulo { display: block; max-width: 100%; font-size: var(--fs-2xs); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.cl-tag { width: 100%; padding: 3px 5px; border-radius: var(--radius-xs); background: var(--bg); color: var(--fg); }
+.cl-cont { font-weight: 400; color: var(--text-muted); }
+
+.cl-legenda { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; }
+.cl-legenda span { display: flex; align-items: center; gap: 7px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.cl-legenda i { width: 10px; height: 10px; border-radius: 3px; background: var(--cor); flex: none; }
+
+.cl-agenda { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+.cl-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.cl-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-md); font-size: var(--fs-sm); line-height: 1.35;
+}
+.cl-item-data { padding: 4px 7px; border-radius: var(--radius-sm); background: var(--bg); color: var(--fg); font-weight: 700; font-size: var(--fs-xs); white-space: nowrap; }
+
+/* Ano inteiro */
+.cl-ano-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.cl-mes-mini { border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 14px; background: var(--surface-card); }
+.cl-mes-mini-topo { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 0 10px; border: 0; background: none; text-align: left; }
+.cl-mes-mini-num { width: 32px; height: 32px; display: grid; place-items: center; flex: none; border-radius: var(--radius-sm); background: var(--su-blue); color: #fff; font-weight: 800; font-size: var(--fs-sm); }
+.cl-mini-semana, .cl-mini-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.cl-mini-semana span { padding-bottom: 2px; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-xs); color: var(--text-muted); }
+.cl-mini { position: relative; padding: 6px 0; border-radius: var(--radius-xs); text-align: center; font-family: var(--font-display); font-weight: 600; font-size: var(--fs-sm); line-height: 1; color: var(--text-strong); }
+.cl-mini-vazio { visibility: hidden; }
+.cl-mini-domingo { color: var(--text-faint); }
+.cl-mini-on { background: var(--bg); color: var(--fg); font-weight: 800; }
+.cl-mini-seg::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--su-blue); }
+.cl-mini-lista { display: grid; gap: 6px; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--border-subtle); list-style: none; }
+.cl-mini-lista li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; font-size: var(--fs-sm); line-height: 1.3; color: var(--text-body); }
+.cl-mini-lista em { font-style: normal; color: var(--text-muted); }
+.cl-mini-data { padding: 2px 6px; border-radius: var(--radius-xs); background: var(--bg); color: var(--fg); font-weight: 700; font-size: var(--fs-xs); white-space: nowrap; }
+
+@media (max-width: 1060px) {
+  .cl-dia { min-height: 84px; padding: 5px; }
+}
+@media (max-width: 760px) {
+  .cl-meses { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .cl-lista, .cl-ano-grade { grid-template-columns: minmax(0, 1fr); }
+  .cl-dia { min-height: 52px; padding: 5px; }
+  .cl-rotulo { display: none; }
+}

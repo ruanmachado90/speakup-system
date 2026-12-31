@@ -1,8 +1,8 @@
-import React, { useState, useMemo } from 'react';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { Card } from '../components';
-import { gerarFeriadosNacionais } from '../utils/calendarioLetivo';
 import { useCalendarioLetivo } from '../hooks/useCalendarioLetivo';
+import { CALENDARIO_2027, TIPOS_CALENDARIO, itensDoCalendario, diaDeAula } from '../utils/calendario2027';
 
 // Dados de 2026 tal como estavam hardcoded antes da migração pro Firestore
 // (calendarioLetivo/{ano}). Usado só como semente pro botão "Migrar" — depois
@@ -33,505 +33,295 @@ const SEED_2026 = {
   ],
 };
 
+// Calendários prontos para gravar com um clique quando o ano ainda não existe.
+const SEMENTES = { 2026: SEED_2026, 2027: CALENDARIO_2027 };
+
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const ORDEM_TIPOS = ['feriado', 'recesso', 'ferias', 'avaliacao', 'recuperacao', 'evento'];
+const SEM_AULA = ['feriado', 'recesso', 'ferias'];
+const VISOES = [
+  { id: 'mes', rotulo: 'Mês' },
+  { id: 'ano', rotulo: 'Ano inteiro' },
+];
+
+const pad = (n) => String(n).padStart(2, '0');
+const iso = (ano, mes, dia) => `${ano}-${pad(mes + 1)}-${pad(dia)}`;
+const dataCurta = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
+const periodo = (i) => (i.inicio === i.fim ? dataCurta(i.inicio) : `${dataCurta(i.inicio)} a ${dataCurta(i.fim)}`);
+const diaSemana = (s) => new Date(`${s}T12:00:00`).getDay();
+const diasNoMes = (ano, mes) => new Date(ano, mes + 1, 0).getDate();
+const nomeSegmento = (s) => (s === 'kids' ? 'Kids e Teens' : s === 'adults' ? 'Adults' : 'Todos os segmentos');
+const vale = (item, seg) => seg === 'todos' || item.segmento === 'todos' || item.segmento === seg;
+const sigla = (item, seg) => (seg === 'todos' && item.segmento !== 'todos' ? (item.segmento === 'kids' ? ' · K/T' : ' · A') : '');
+
 export default function Calendar() {
-  const [calendarView, setCalendarView] = useState('month'); // 'month' ou 'year'
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const [migrando, setMigrando] = useState(false);
+  const hoje = new Date();
+  const [ano, setAno] = useState(hoje.getFullYear() < 2027 ? 2027 : hoje.getFullYear());
+  const [mes, setMes] = useState(hoje.getFullYear() < 2027 ? 0 : hoje.getMonth());
+  const [visao, setVisao] = useState('mes');
+  const segmento = 'todos';
+  const [diaEscolhido, setDiaEscolhido] = useState(null);
+  const [gravando, setGravando] = useState(false);
+  const [erro, setErro] = useState('');
 
-  const currentDate = new Date();
-  const currentMonth = selectedDate.getMonth();
-  const currentYear = selectedDate.getFullYear();
+  const { dados, loading, salvarCalendario } = useCalendarioLetivo(ano);
+  const itens = useMemo(() => itensDoCalendario(dados, ano), [dados, ano]);
+  const hojeIso = iso(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
 
-  const { dados: calendarioAno, loading: loadingCalendario, salvarCalendario } = useCalendarioLetivo(currentYear);
+  const noDia = (data) => itens.filter((i) => vale(i, segmento) && i.inicio <= data && i.fim >= data);
+  const doMes = useMemo(() => {
+    const ini = iso(ano, mes, 1);
+    const fim = iso(ano, mes, diasNoMes(ano, mes));
+    return itens.filter((i) => vale(i, segmento) && i.inicio <= fim && i.fim >= ini)
+      .sort((a, b) => a.inicio.localeCompare(b.inicio));
+  }, [itens, ano, mes, segmento]);
 
-  // Dias da semana
-  const weekDays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const irMes = (m) => {
+    setDiaEscolhido(null);
+    if (m < 0) { setAno(ano - 1); setMes(11); } else if (m > 11) { setAno(ano + 1); setMes(0); } else setMes(m);
+  };
 
-  // Meses
-  const months = [
-    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
-  ];
-
-  // Feriados nacionais calculados pro ano em exibição (fixos + móveis via Páscoa)
-  const holidaysISO = useMemo(() => gerarFeriadosNacionais(currentYear), [currentYear]);
-  const holidays = useMemo(() => holidaysISO.map((h) => {
-    const [, mes, dia] = h.data.split('-').map(Number);
-    return { month: mes - 1, day: dia, name: h.nome };
-  }), [holidaysISO]);
-
-  // Datas específicas da escola: vêm do Firestore (calendarioLetivo/{ano}).
-  // Sem dado ainda cadastrado pro ano, fica tudo vazio (exceto 2026, que tem
-  // o botão de migração da semente antiga).
-  const fonte = calendarioAno || {};
-  const converterIntervalo = (arr) => (arr || []).map((item) => {
-    const [, mesIni, diaIni] = item.inicio.split('-').map(Number);
-    const [, , diaFim] = item.fim.split('-').map(Number);
-    return { month: mesIni - 1, startDay: diaIni, endDay: diaFim, name: item.nome };
-  });
-  const converterEvento = (arr) => (arr || []).map((item) => {
-    const [, mes, dia] = item.data.split('-').map(Number);
-    return { month: mes - 1, day: dia, name: item.nome };
-  });
-
-  const schoolBreak = converterIntervalo(fonte.recesso);
-  const examWeeks = converterIntervalo(fonte.semanasProva);
-  const recoveryPeriods = converterIntervalo(fonte.recuperacao);
-  const schoolEvents = converterEvento(fonte.eventos);
-
-  const handleMigrarSemente = async () => {
-    setMigrando(true);
+  const gravarSemente = async () => {
+    setGravando(true);
+    setErro('');
     try {
-      await salvarCalendario(SEED_2026);
+      await salvarCalendario(SEMENTES[ano]);
     } catch (err) {
-      console.error('[Calendar] Erro ao migrar calendário letivo:', err);
+      console.error('[Calendar] Erro ao gravar calendário letivo:', err);
+      setErro('Não foi possível gravar. Confira se você está com o login de administração.');
     } finally {
-      setMigrando(false);
+      setGravando(false);
     }
   };
 
-  // Verificar se é feriado
-  const isHoliday = (day) => {
-    return holidays.find(h => h.month === currentMonth && h.day === day);
-  };
+  // Grade do mês
+  const primeiro = new Date(ano, mes, 1).getDay();
+  const total = Math.ceil((primeiro + diasNoMes(ano, mes)) / 7) * 7;
+  const celulas = Array.from({ length: total }, (_, i) => i - primeiro + 1);
 
-  // Verificar se é recesso escolar
-  const isSchoolBreak = (day) => {
-    return schoolBreak.find(sb => 
-      sb.month === currentMonth && 
-      day >= sb.startDay && 
-      day <= sb.endDay
-    );
-  };
-
-  // Verificar se é semana de prova
-  const isExamWeek = (day) => {
-    return examWeeks.find(ew => 
-      ew.month === currentMonth && 
-      day >= ew.startDay && 
-      day <= ew.endDay
-    );
-  };
-
-  // Verificar se é período de recuperação
-  const isRecoveryPeriod = (day) => {
-    return recoveryPeriods.find(rp => 
-      rp.month === currentMonth && 
-      day >= rp.startDay && 
-      day <= rp.endDay
-    );
-  };
-
-  // Verificar se é evento escolar importante
-  const isSchoolEvent = (day) => {
-    return schoolEvents.find(se => se.month === currentMonth && se.day === day);
-  };
-
-  // Navegação
-  const goToPrevious = () => {
-    const newDate = new Date(selectedDate);
-    if (calendarView === 'month') newDate.setMonth(newDate.getMonth() - 1);
-    else if (calendarView === 'year') newDate.setFullYear(newDate.getFullYear() - 1);
-    setSelectedDate(newDate);
-  };
-
-  const goToNext = () => {
-    const newDate = new Date(selectedDate);
-    if (calendarView === 'month') newDate.setMonth(newDate.getMonth() + 1);
-    else if (calendarView === 'year') newDate.setFullYear(newDate.getFullYear() + 1);
-    setSelectedDate(newDate);
-  };
-
-  const goToToday = () => {
-    setSelectedDate(new Date());
-  };
-
-  // Primeiro dia do mês e total de dias
-  const firstDayOfMonth = new Date(currentYear, currentMonth, 1).getDay();
-  const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-
-  // Criar array de dias
-  const days = [];
-  for (let i = 0; i < firstDayOfMonth; i++) {
-    days.push(null);
-  }
-  for (let i = 1; i <= daysInMonth; i++) {
-    days.push(i);
-  }
+  const lista = diaEscolhido ? noDia(diaEscolhido) : doMes;
 
   return (
-    <div className="space-y-6">
-      {/* Header Info */}
-      <Card>
-        <div className="flex items-center gap-3 mb-4">
-          <CalendarIcon className="text-accent" size={32} />
-          <div className="flex-1">
-            <h2 className="text-2xl font-bold">Calendário</h2>
-            <p className="text-slate-600">Visualize feriados e datas importantes</p>
-          </div>
+    <div className="calendario-letivo space-y-5">
+      {/* Cabeçalho no padrão das telas do gestão */}
+      <div className="flex flex-wrap items-start gap-3">
+        <div>
+          <h2 className="font-display text-xl font-bold text-content-strong">Calendário letivo {ano}</h2>
+          <p className="text-su-sm text-content-muted">Feriados, recessos, férias, avaliações e marcos do ano · K/T = só Kids e Teens · A = só Adults</p>
         </div>
-
-        {/* Toggle Calendário: Mês / Ano */}
-        <div className="flex flex-wrap gap-2 mt-4">
-          <button
-            onClick={() => setCalendarView('month')}
-            className={`px-3 md:px-4 py-2 rounded-lg font-semibold transition-colors text-sm md:text-base ${
-              calendarView === 'month' 
-                ? 'bg-accent text-white' 
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            Mês
-          </button>
-          <button
-            onClick={() => setCalendarView('year')}
-            className={`px-3 md:px-4 py-2 rounded-lg font-semibold transition-colors text-sm md:text-base ${
-              calendarView === 'year' 
-                ? 'bg-accent text-white' 
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            Ano
-          </button>
-          <button
-            onClick={goToToday}
-            className="px-3 md:px-4 py-2 rounded-lg font-semibold bg-green-500 text-white hover:bg-green-600 transition-colors text-sm md:text-base"
-          >
-            Hoje
-          </button>
-        </div>
-
-        {!loadingCalendario && !calendarioAno && currentYear === 2026 && (
-          <div className="mt-4 flex items-center justify-between gap-3 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
-            <p className="text-sm text-amber-800">
-              As datas específicas de {currentYear} (recesso, provas, início/fim do ano) ainda não estão no banco de dados.
-            </p>
-            <button
-              onClick={handleMigrarSemente}
-              disabled={migrando}
-              className="flex-shrink-0 flex items-center gap-2 px-3 py-2 bg-amber-500 text-white rounded-lg font-semibold text-sm hover:bg-amber-600 disabled:opacity-50 transition-colors"
-            >
-              {migrando && <Loader2 size={14} className="animate-spin" />}
-              Migrar dados de {currentYear}
-            </button>
-          </div>
-        )}
-      </Card>
-
-      {/* Calendário */}
-      <Card>
-        <div className="mb-6 flex items-center justify-between">
-          <button
-            onClick={goToPrevious}
-            className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-          >
-            <ChevronLeft size={24} />
-          </button>
-          
-          <h3 className="text-2xl font-bold text-center">
-            {calendarView === 'month' && `${months[currentMonth]} ${currentYear}`}
-            {calendarView === 'year' && `${currentYear}`}
-          </h3>
-
-          <button
-            onClick={goToNext}
-            className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-          >
-            <ChevronRight size={24} />
-          </button>
-        </div>
-
-        {/* Grid do Calendário - Visualização Mês */}
-        {calendarView === 'month' && (
-          <div className="grid grid-cols-7 gap-2">
-            {/* Cabeçalho dos dias da semana */}
-            {weekDays.map((day) => (
-              <div
-                key={day}
-                className="text-center font-bold text-slate-600 py-2 text-sm"
-              >
-                {day}
-              </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-su-sm border border-strong bg-surface-card p-0.5" role="group" aria-label="Visualização">
+            {VISOES.map((v) => (
+              <button key={v.id} type="button" aria-pressed={visao === v.id}
+                onClick={() => { setVisao(v.id); setDiaEscolhido(null); }}
+                className={`rounded-su-xs px-4 py-1.5 text-su-sm font-semibold transition-colors ${visao === v.id ? 'bg-accent text-white' : 'text-content-body hover:bg-gr-50'}`}>
+                {v.rotulo}
+              </button>
             ))}
+          </div>
+          <div className="inline-flex items-center gap-1">
+            <button type="button" onClick={() => { setAno(ano - 1); setDiaEscolhido(null); }} aria-label="Ano anterior"
+              className="rounded-su-sm border border-strong bg-surface-card p-2 text-content-body hover:bg-gr-50"><ChevronLeft size={16} /></button>
+            <span className="min-w-[3.5rem] text-center font-display text-su-base font-bold text-content-strong">{ano}</span>
+            <button type="button" onClick={() => { setAno(ano + 1); setDiaEscolhido(null); }} aria-label="Próximo ano"
+              className="rounded-su-sm border border-strong bg-surface-card p-2 text-content-body hover:bg-gr-50"><ChevronRight size={16} /></button>
+          </div>
+        </div>
+      </div>
 
-            {/* Dias do mês */}
-            {days.map((day, index) => {
-              const isToday = day === currentDate.getDate() && 
-                             currentMonth === currentDate.getMonth() && 
-                             currentYear === currentDate.getFullYear();
-              const holiday = day ? isHoliday(day) : null;
-              const schoolBreakDay = day ? isSchoolBreak(day) : null;
-              const examWeek = day ? isExamWeek(day) : null;
-              const recoveryPeriod = day ? isRecoveryPeriod(day) : null;
-              const schoolEvent = day ? isSchoolEvent(day) : null;
-              
-              return (
-                <div
-                  key={index}
-                  className={`
-                    flex flex-col items-center justify-center rounded-lg relative p-2 min-h-24
-                    ${day ? 'cursor-pointer' : ''}
-                    ${isToday ? 'bg-accent text-white font-bold hover:bg-[#0048b3]' : ''}
-                    ${holiday && !isToday ? 'border-2' : ''}
-                    ${schoolEvent && !isToday ? 'border-2 border-accent' : ''}
-                    ${schoolBreakDay && !isToday && !examWeek && !recoveryPeriod ? 'bg-slate-200' : ''}
-                    ${examWeek && !isToday ? 'bg-brand-yellow' : ''}
-                    ${recoveryPeriod && !isToday ? 'bg-[#e6f2ff]' : ''}
-                    ${!isToday && !holiday && !schoolBreakDay && !schoolEvent && !examWeek && !recoveryPeriod && day ? 'bg-slate-50 hover:bg-slate-100' : ''}
-                    transition-colors
-                  `}
-                  style={holiday && !isToday ? {
-                    backgroundColor: '#fce7f0',
-                    borderColor: 'var(--su-pink)'
-                  } : isToday ? { backgroundColor: 'var(--su-blue)' } : recoveryPeriod && !isToday ? {
-                    backgroundColor: '#e6f2ff'
-                  } : examWeek && !isToday ? {
-                    backgroundColor: 'var(--su-yellow)'
-                  } : schoolBreakDay && !isToday ? {
-                    backgroundColor: '#e2e8f0'
-                  } : {}}
-                  title={holiday ? holiday.name : recoveryPeriod ? recoveryPeriod.name : examWeek ? examWeek.name : schoolBreakDay ? schoolBreakDay.name : schoolEvent ? schoolEvent.name : ''}
-                >
-                  {day && (
-                    <>
-                      <span className={`text-lg font-bold ${isToday ? 'text-white' : ''}`}
-                            style={holiday && !isToday ? { color: 'var(--su-pink)' } : recoveryPeriod && !isToday ? { color: 'var(--su-blue)' } : examWeek && !isToday ? { color: '#b8860b' } : schoolBreakDay && !isToday ? { color: '#64748b' } : schoolEvent && !isToday ? { color: 'var(--su-blue)' } : {}}>
-                        {day}
+      {!loading && !dados && SEMENTES[ano] && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-su-md border border-subtle bg-surface-card px-4 py-3 shadow-card">
+          <p className="text-su-sm text-content-body">
+            O calendário de {ano} ainda não está gravado no gestão. Enquanto não estiver, a previsão de aulas das turmas, a agenda dos professores e o LMS não enxergam os recessos de {ano}.
+          </p>
+          <button type="button" onClick={gravarSemente} disabled={gravando}
+            className="inline-flex flex-shrink-0 items-center gap-2 rounded-su-sm bg-accent px-4 py-2 text-su-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-50">
+            {gravando && <Loader2 size={14} className="animate-spin" />}
+            Gravar calendário {ano}
+          </button>
+          {erro && <p className="w-full text-su-sm text-danger-fg">{erro}</p>}
+        </div>
+      )}
+      {!loading && !dados && !SEMENTES[ano] && (
+        <div className="rounded-su-md border border-subtle bg-surface-card px-4 py-3 text-su-sm text-content-muted">
+          O calendário letivo de {ano} ainda não foi feito. Aparecem só os feriados nacionais.
+        </div>
+      )}
+
+      {visao === 'ano' && !loading && (
+        <AnoInteiro ano={ano} itens={itens} abrirMes={(m) => { setVisao('mes'); irMes(m); }} />
+      )}
+
+      {visao === 'mes' && (
+      <>
+      <nav className="cl-meses" aria-label={`Meses de ${ano}`}>
+        {MESES_CURTOS.map((m, i) => (
+          <button key={m} type="button" aria-current={i === mes} onClick={() => irMes(i)}>{m}</button>
+        ))}
+      </nav>
+
+      {/* Mês */}
+      <Card>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="cl-numero font-display">{pad(mes + 1)}</div>
+            <div>
+              <p className="font-display text-su-sm font-bold text-accent">{mes < 7 ? 'Primeiro semestre' : 'Segundo semestre'}</p>
+              <h3 className="font-display text-lg font-bold text-content-strong">
+                {MESES[mes]} <span className="font-normal text-content-muted">{ano}</span>
+              </h3>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => irMes(mes - 1)} aria-label="Mês anterior" className="cl-nav"><ChevronLeft size={22} /></button>
+            <button type="button" onClick={() => irMes(mes + 1)} aria-label="Próximo mês" className="cl-nav"><ChevronRight size={22} /></button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center gap-2 py-16 text-content-muted"><Loader2 size={18} className="animate-spin" /> Carregando calendário…</div>
+        ) : (
+          <div>
+            <div>
+              <div className="cl-semana">{DIAS.map((d) => <div key={d}>{d}</div>)}</div>
+              <div className="cl-grade">
+                {celulas.map((d, idx) => {
+                  if (d < 1 || d > diasNoMes(ano, mes)) return <div key={idx} className="cl-dia cl-vazio" aria-hidden="true" />;
+                  const data = iso(ano, mes, d);
+                  const domingo = diaSemana(data) === 0;
+                  const itensDia = noDia(data);
+                  const fechado = itensDia
+                    .filter((i) => SEM_AULA.includes(i.tipo) && (segmento !== 'todos' || i.segmento === 'todos'))
+                    .sort((a, b) => ORDEM_TIPOS.indexOf(a.tipo) - ORDEM_TIPOS.indexOf(b.tipo))[0];
+                  const classes = ['cl-dia', domingo && 'cl-domingo', fechado && `cl-fechado cl-${fechado.tipo}`, data === hojeIso && 'cl-hoje'].filter(Boolean).join(' ');
+                  return (
+                    <button key={idx} type="button" className={classes} aria-pressed={diaEscolhido === data}
+                      aria-label={`${d} de ${MESES[mes]}${itensDia.length ? `: ${itensDia.map((i) => i.nome).join('; ')}` : ''}`}
+                      onClick={() => setDiaEscolhido(diaEscolhido === data ? null : data)}>
+                      <span className="cl-data">
+                        {d}
+                        <span className="cl-pontos">{itensDia.map((i, k) => <i key={k} className={`cl-ponto cl-${i.tipo}`} />)}</span>
                       </span>
-                      {holiday && (
-                        <div className={`text-[10px] text-center mt-1 leading-tight w-full ${isToday ? 'text-white' : ''}`}
-                             style={!isToday ? { color: 'var(--su-pink)' } : {}}>
-                          {holiday.name}
-                        </div>
-                      )}
-                      {recoveryPeriod && !holiday && (
-                        <div className={`text-[10px] text-center mt-1 leading-tight w-full font-semibold ${isToday ? 'text-white' : ''}`}
-                             style={!isToday ? { color: 'var(--su-blue)' } : {}}>
-                          {recoveryPeriod.name}
-                        </div>
-                      )}
-                      {examWeek && !holiday && !recoveryPeriod && (
-                        <div className={`text-[10px] text-center mt-1 leading-tight w-full font-semibold ${isToday ? 'text-white' : ''}`}
-                             style={!isToday ? { color: '#b8860b' } : {}}>
-                          {examWeek.name}
-                        </div>
-                      )}
-                      {schoolBreakDay && !holiday && !examWeek && !recoveryPeriod && (
-                        <div className={`text-[10px] text-center mt-1 leading-tight w-full ${isToday ? 'text-white' : ''}`}
-                             style={!isToday ? { color: '#64748b' } : {}}>
-                          {schoolBreakDay.name}
-                        </div>
-                      )}
-                      {schoolEvent && !holiday && !examWeek && !recoveryPeriod && (
-                        <div className={`text-[10px] text-center mt-1 leading-tight w-full font-semibold ${isToday ? 'text-white' : ''}`}
-                             style={!isToday ? { color: 'var(--su-blue)' } : {}}>
-                          {schoolEvent.name}
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              );
-            })}
+                      {itensDia.map((i, k) => {
+                        const destaque = i.inicio === data || d === 1 || domingo || i.inicio === i.fim || i.tipo === 'feriado';
+                        return (
+                          <span key={k} className={destaque ? `cl-rotulo cl-tag cl-${i.tipo}` : 'cl-rotulo cl-cont'}>
+                            {i.curto}{sigla(i, segmento)}
+                          </span>
+                        );
+                      })}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="cl-legenda">
+                {ORDEM_TIPOS.map((t) => <span key={t} className={`cl-${t}`}><i />{TIPOS_CALENDARIO[t]}</span>)}
+              </div>
+            </div>
+
+            <section className="cl-agenda">
+              <div className="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <h4 className="font-display text-su-h4 font-extrabold text-content-strong">
+                {diaEscolhido ? `${dataCurta(diaEscolhido)} · ${DIAS[diaSemana(diaEscolhido)]}` : 'Agenda do mês'}
+              </h4>
+              <p className="text-su-sm text-content-muted">
+                {diaEscolhido
+                  ? `Kids e Teens: ${diaDeAula(itens, dados, diaEscolhido, 'kids') ? 'aula' : 'sem aula regular'} · Adults: ${diaDeAula(itens, dados, diaEscolhido, 'adults') ? 'aula' : 'sem aula regular'}`
+                  : `${lista.length} ${lista.length === 1 ? 'atividade programada' : 'atividades programadas'}`}
+              </p>
+              {diaEscolhido && (
+                <button type="button" onClick={() => setDiaEscolhido(null)} className="text-su-sm font-semibold text-accent underline">Ver o mês inteiro</button>
+              )}
+              </div>
+              {lista.length === 0 ? (
+                <p className="rounded-su-md border border-dashed border-strong px-3 py-4 text-su-sm text-content-muted">
+                  {diaEscolhido ? 'Nenhum evento neste dia.' : 'Nenhum evento especial. Aulas de acordo com os horários da turma.'}
+                </p>
+              ) : (
+                <ul className="cl-lista">
+                  {lista.map((i, k) => (
+                    <li key={k} className={`cl-item cl-${i.tipo}`}>
+                      <span className="cl-item-data font-display">{periodo(i)}</span>
+                      <span>
+                        <span className="block font-semibold text-content-strong">{i.nome}</span>
+                        {i.segmento !== 'todos' && !i.nome.includes(nomeSegmento(i.segmento)) && <span className="block text-su-xs font-semibold text-content-muted">{nomeSegmento(i.segmento)}</span>}
+                        {i.nota && <span className="block text-su-xs text-content-muted">{i.nota}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
         )}
 
-        {/* Visualização Ano */}
-        {calendarView === 'year' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {months.map((month, monthIndex) => {
-              const firstDay = new Date(currentYear, monthIndex, 1).getDay();
-              const daysInThisMonth = new Date(currentYear, monthIndex + 1, 0).getDate();
-              const monthDays = [];
-              
-              // Preencher dias vazios no início
-              for (let i = 0; i < firstDay; i++) {
-                monthDays.push(null);
-              }
-              // Adicionar dias do mês
-              for (let i = 1; i <= daysInThisMonth; i++) {
-                monthDays.push(i);
-              }
-              
-              const isCurrentMonth = monthIndex === currentDate.getMonth() && 
-                                     currentYear === currentDate.getFullYear();
-              
-              const monthHolidaysList = holidays.filter(h => h.month === monthIndex);
-              const monthSchoolBreakList = schoolBreak.filter(sb => sb.month === monthIndex);
-              const monthExamWeeksList = examWeeks.filter(ew => ew.month === monthIndex);
-              const monthRecoveryPeriodsList = recoveryPeriods.filter(rp => rp.month === monthIndex);
-              const monthSchoolEventsList = schoolEvents.filter(se => se.month === monthIndex);
-              
-              return (
-                <div key={monthIndex} className={`p-3 rounded-lg border-2 ${
-                  isCurrentMonth ? 'border-accent bg-blue-50' : 'border-slate-200 bg-white'
-                } shadow-sm hover:shadow-md transition-shadow`}>
-                  {/* Nome do mês */}
-                  <div className={`font-bold text-center mb-2 text-sm ${
-                    isCurrentMonth ? 'text-accent' : 'text-slate-900'
-                  }`}>
-                    {month}
-                  </div>
-                  
-                  {/* Mini calendário */}
-                  <div className="grid grid-cols-7 gap-1 mb-2">
-                    {/* Cabeçalho simplificado */}
-                    {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((day, idx) => (
-                      <div key={idx} className="text-center text-[10px] font-semibold text-slate-500">
-                        {day}
-                      </div>
-                    ))}
-                    
-                    {/* Dias do mês */}
-                    {monthDays.map((day, index) => {
-                      const isToday = day === currentDate.getDate() && 
-                                     monthIndex === currentDate.getMonth() && 
-                                     currentYear === currentDate.getFullYear();
-                      const holiday = day ? holidays.find(h => h.month === monthIndex && h.day === day) : null;
-                      const schoolBreakDay = day ? schoolBreak.find(sb => 
-                        sb.month === monthIndex && 
-                        day >= sb.startDay && 
-                        day <= sb.endDay
-                      ) : null;
-                      const examWeek = day ? examWeeks.find(ew => 
-                        ew.month === monthIndex && 
-                        day >= ew.startDay && 
-                        day <= ew.endDay
-                      ) : null;
-                      const recoveryPeriod = day ? recoveryPeriods.find(rp => 
-                        rp.month === monthIndex && 
-                        day >= rp.startDay && 
-                        day <= rp.endDay
-                      ) : null;
-                      const schoolEvent = day ? schoolEvents.find(se => se.month === monthIndex && se.day === day) : null;
-                      
-                      return (
-                        <div
-                          key={index}
-                          className={`
-                            aspect-square flex items-center justify-center rounded text-[10px]
-                            ${day ? 'cursor-pointer' : ''}
-                            ${isToday ? 'bg-accent text-white font-bold' : ''}
-                            ${holiday && !isToday ? 'font-bold' : ''}
-                            ${schoolEvent && !isToday ? 'border-2 border-accent font-bold' : ''}
-                            ${recoveryPeriod && !isToday && !holiday ? 'bg-[#e6f2ff] font-bold' : ''}
-                            ${examWeek && !isToday && !holiday && !recoveryPeriod ? 'bg-brand-yellow font-bold' : ''}
-                            ${schoolBreakDay && !isToday && !holiday && !examWeek && !recoveryPeriod ? 'bg-slate-200' : ''}
-                            ${!isToday && !holiday && !schoolBreakDay && !schoolEvent && !examWeek && !recoveryPeriod && day ? 'hover:bg-slate-100' : ''}
-                          `}
-                          style={holiday && !isToday ? { backgroundColor: '#fce7f0', color: 'var(--su-pink)' } : 
-                                recoveryPeriod && !isToday && !holiday ? { backgroundColor: '#e6f2ff', color: 'var(--su-blue)' } : 
-                                examWeek && !isToday && !holiday ? { backgroundColor: 'var(--su-yellow)', color: '#b8860b' } : 
-                                schoolBreakDay && !isToday && !holiday ? { backgroundColor: '#e2e8f0', color: '#64748b' } : 
-                                schoolEvent && !isToday ? { color: 'var(--su-blue)' } : {}}
-                          title={holiday ? holiday.name : recoveryPeriod ? recoveryPeriod.name : examWeek ? examWeek.name : schoolBreakDay ? schoolBreakDay.name : schoolEvent ? schoolEvent.name : ''}
-                        >
-                          {day}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  
-                  {/* Legenda de feriados do mês */}
-                  {monthHolidaysList.length > 0 && (
-                    <div className="border-t pt-2 space-y-1">
-                      {monthHolidaysList.map((holiday, idx) => (
-                        <div key={idx} className="flex items-start gap-1.5">
-                          <div className="flex-shrink-0 w-4 h-4 rounded text-[9px] font-bold flex items-center justify-center"
-                               style={{ backgroundColor: '#fce7f0', color: 'var(--su-pink)' }}>
-                            {holiday.day}
-                          </div>
-                          <div className="text-[10px] text-slate-700 leading-tight">
-                            {holiday.name}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  
-                  {/* Legenda de recesso escolar do mês */}
-                  {monthSchoolBreakList.length > 0 && (
-                    <div className={`${monthHolidaysList.length > 0 ? '' : 'border-t'} pt-2 space-y-1`}>
-                      {monthSchoolBreakList.map((sb, idx) => (
-                        <div key={idx} className="flex items-start gap-1.5">
-                          <div className="flex-shrink-0 w-4 h-4 rounded text-[9px] font-bold flex items-center justify-center bg-slate-200 text-slate-600">
-                            {sb.startDay}
-                          </div>
-                          <div className="text-[10px] text-slate-700 leading-tight">
-                            {sb.name}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  
-                  {/* Legenda de semanas de prova */}
-                  {monthExamWeeksList.length > 0 && (
-                    <div className={`${monthHolidaysList.length > 0 || monthSchoolBreakList.length > 0 ? '' : 'border-t'} pt-2 space-y-1`}>
-                      {monthExamWeeksList.map((ew, idx) => (
-                        <div key={idx} className="flex items-start gap-1.5">
-                          <div className="flex-shrink-0 w-4 h-4 rounded text-[9px] font-bold flex items-center justify-center text-white" style={{ backgroundColor: 'var(--su-yellow)' }}>
-                            {ew.startDay}
-                          </div>
-                          <div className="text-[10px] text-slate-700 leading-tight font-semibold">
-                            {ew.name}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  
-                  {/* Legenda de períodos de recuperação */}
-                  {monthRecoveryPeriodsList.length > 0 && (
-                    <div className={`${monthHolidaysList.length > 0 || monthSchoolBreakList.length > 0 || monthExamWeeksList.length > 0 ? '' : 'border-t'} pt-2 space-y-1`}>
-                      {monthRecoveryPeriodsList.map((rp, idx) => (
-                        <div key={idx} className="flex items-start gap-1.5">
-                          <div className="flex-shrink-0 w-4 h-4 rounded text-[9px] font-bold flex items-center justify-center" style={{ backgroundColor: '#e6f2ff', color: 'var(--su-blue)' }}>
-                            {rp.startDay}
-                          </div>
-                          <div className="text-[10px] text-slate-700 leading-tight font-semibold">
-                            {rp.name}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  
-                  {/* Legenda de eventos escolares importantes */}
-                  {monthSchoolEventsList.length > 0 && (
-                    <div className={`${monthHolidaysList.length > 0 || monthSchoolBreakList.length > 0 || monthExamWeeksList.length > 0 || monthRecoveryPeriodsList.length > 0 ? '' : 'border-t'} pt-2 space-y-1`}>
-                      {monthSchoolEventsList.map((se, idx) => (
-                        <div key={idx} className="flex items-start gap-1.5">
-                          <div className="flex-shrink-0 w-4 h-4 rounded text-[9px] font-bold flex items-center justify-center border-2 border-accent text-accent">
-                            {se.day}
-                          </div>
-                          <div className="text-[10px] text-slate-700 leading-tight font-semibold">
-                            {se.name}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  
-                  {/* Indicador se tem o dia de hoje */}
-                  {isCurrentMonth && (
-                    <div className="border-t pt-2 mt-2">
-                      <div className="flex items-start gap-1.5">
-                        <div className="flex-shrink-0 w-4 h-4 bg-accent rounded text-[9px] font-bold text-white flex items-center justify-center">
-                          {currentDate.getDate()}
-                        </div>
-                        <div className="text-[10px] text-accent font-semibold leading-tight">
-                          Hoje
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
       </Card>
+      </>
+      )}
+      <p className="flex items-center gap-2 text-su-xs text-content-muted">
+        <CalendarDays size={14} /> Feriados nacionais: calendário oficial do Governo Federal. Feriados de Cataguases: conforme o calendário letivo aprovado pela direção.
+      </p>
     </div>
+  );
+}
+
+/** Os 12 meses do ano lado a lado, com as datas de cada mês embaixo. */
+function AnoInteiro({ ano, itens, abrirMes }) {
+  const principal = (lista) => {
+    const todos = lista.filter((i) => i.segmento === 'todos');
+    return ORDEM_TIPOS.find((t) => todos.some((i) => i.tipo === t)) || null;
+  };
+  return (
+    <Card>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-display text-lg font-bold text-content-strong">{ano} inteiro</h3>
+        <div className="cl-legenda !mt-0">
+          {ORDEM_TIPOS.map((t) => <span key={t} className={`cl-${t}`}><i />{TIPOS_CALENDARIO[t]}</span>)}
+        </div>
+      </div>
+      <div className="cl-ano-grade">
+        {MESES.map((nome, m) => {
+          const primeiro = new Date(ano, m, 1).getDay();
+          const n = diasNoMes(ano, m);
+          const total = Math.ceil((primeiro + n) / 7) * 7;
+          const ini = iso(ano, m, 1);
+          const fim = iso(ano, m, n);
+          const doMes = itens.filter((i) => i.inicio <= fim && i.fim >= ini).sort((a, b) => a.inicio.localeCompare(b.inicio));
+          return (
+            <article key={nome} className="cl-mes-mini">
+              <button type="button" className="cl-mes-mini-topo" onClick={() => abrirMes(m)}>
+                <span className="cl-mes-mini-num font-display">{pad(m + 1)}</span>
+                <span className="flex-1 font-display text-su-h4 font-extrabold text-content-strong">{nome}</span>
+                <span className="font-display text-su-sm font-bold text-accent">Ver mês ›</span>
+              </button>
+              <div className="cl-mini-semana">{DIAS.map((d) => <span key={d}>{d[0]}</span>)}</div>
+              <div className="cl-mini-grade">
+                {Array.from({ length: total }, (_, k) => {
+                  const d = k - primeiro + 1;
+                  if (d < 1 || d > n) return <span key={k} className="cl-mini cl-mini-vazio" />;
+                  const data = iso(ano, m, d);
+                  const doDia = itens.filter((i) => i.inicio <= data && i.fim >= data);
+                  const tipo = principal(doDia);
+                  const cls = ['cl-mini', diaSemana(data) === 0 && 'cl-mini-domingo', tipo && `cl-mini-on cl-${tipo}`, !tipo && doDia.length && 'cl-mini-seg'].filter(Boolean).join(' ');
+                  return <span key={k} className={cls} title={`${d} de ${nome}${doDia.length ? `: ${doDia.map((i) => i.nome).join('; ')}` : ''}`}>{d}</span>;
+                })}
+              </div>
+              {doMes.length > 0 && (
+                <ul className="cl-mini-lista">
+                  {doMes.map((i, k) => (
+                    <li key={k} className={`cl-${i.tipo}`}>
+                      <span className="cl-mini-data font-display">{periodo(i)}</span>
+                      <span>{i.nome}{i.segmento !== 'todos' && !i.nome.includes(nomeSegmento(i.segmento)) && <em> · {nomeSegmento(i.segmento)}</em>}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </Card>
   );
 }

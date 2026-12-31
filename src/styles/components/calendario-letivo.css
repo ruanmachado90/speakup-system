@@ -1,8 +1,8 @@
 /* ============================================================
    Calendário letivo (página Calendário do gestão)
-   Mesmo desenho do "Calendário letivo 2027" aprovado pela direção:
-   cabeçalho azul-escuro pontilhado, grade com cabeçalho azul,
-   cada tipo de data com a sua cor da marca.
+   Mesmo desenho do "Calendário letivo 2027" aprovado pela direção,
+   dentro do padrão das telas do gestão (cabeçalho e Card do sistema):
+   grade com cabeçalho azul e cada tipo de data com a sua cor da marca.
    ============================================================ */
 
 .calendario-letivo {
@@ -20,33 +20,18 @@
 .calendario-letivo .cl-recuperacao { --bg: var(--cl-recuperacao-bg); --fg: var(--cl-recuperacao-fg); --cor: var(--cl-recuperacao); }
 .calendario-letivo .cl-evento      { --bg: var(--cl-evento-bg);      --fg: var(--cl-evento-fg);      --cor: var(--cl-evento); }
 
-.cl-hero {
-  background-color: var(--su-blue-700);
-  /* Pontinhos claros, como no site (fundo pontilhado, nunca quadriculado). */
-  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.2) 0.9px, transparent 1px);
-  background-size: 12px 12px;
-}
-.cl-ano { font-size: clamp(44px, 6vw, 72px); line-height: 0.9; letter-spacing: -0.04em; position: relative; padding-right: 10px; }
-.cl-ano::after { content: ""; position: absolute; right: -4px; top: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--su-yellow); }
-.cl-ano-btn {
-  width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.3); color: #fff; background: transparent;
-}
-.cl-ano-btn:hover { background: rgba(255, 255, 255, 0.12); }
-
-.cl-segmentos, .cl-meses {
-  display: flex; gap: 4px; padding: 4px; background: var(--surface-card);
+.cl-meses {
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--surface-card);
   border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
 }
-.cl-meses { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
-.cl-segmentos button, .cl-meses button {
+.cl-meses button {
   min-height: 40px; padding: 8px 14px; border-radius: var(--radius-sm); border: 0; background: transparent;
   font-family: var(--font-display); font-weight: 700; font-size: var(--fs-sm); color: var(--text-muted);
   transition: background-color var(--dur-base), color var(--dur-base);
 }
 .cl-meses button { padding: 8px 2px; }
-.cl-segmentos button:hover, .cl-meses button:hover { color: var(--su-blue); background: var(--su-blue-50); }
-.cl-segmentos button[aria-pressed="true"], .cl-meses button[aria-current="true"] { color: #fff; background: var(--su-blue); }
+.cl-meses button:hover { color: var(--su-blue); background: var(--su-blue-50); }
+.cl-meses button[aria-current="true"] { color: #fff; background: var(--su-blue); }
 
 .cl-numero {
   width: 52px; height: 52px; display: grid; place-items: center; flex: none; border-radius: var(--radius-md);
@@ -122,8 +107,6 @@
 }
 @media (max-width: 760px) {
   .cl-meses { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .cl-segmentos { width: 100%; }
-  .cl-segmentos button { flex: 1; padding: 8px 4px; }
   .cl-lista, .cl-ano-grade { grid-template-columns: minmax(0, 1fr); }
   .cl-dia { min-height: 52px; padding: 5px; }
   .cl-rotulo { display: none; }

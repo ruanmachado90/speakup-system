@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { Card } from '../components';
 import { useCalendarioLetivo } from '../hooks/useCalendarioLetivo';
 import { CALENDARIO_2027, TIPOS_CALENDARIO, itensDoCalendario, diaDeAula } from '../utils/calendario2027';
 
@@ -103,25 +104,36 @@ export default function Calendar() {
   const lista = diaEscolhido ? noDia(diaEscolhido) : doMes;
 
   return (
-    <div className="calendario-letivo bg-pattern space-y-4 rounded-su-lg p-4 md:p-6">
-      {/* Cabeçalho */}
-      <section className="cl-hero rounded-su-lg px-6 py-5 text-content-on-dark">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="font-display text-su-h1 font-extrabold leading-su-tight tracking-su-tight">Calendário letivo</h2>
-            <p className="mt-1 text-su-base text-blues-100">Feriados, recessos, férias, avaliações e marcos do ano · Cataguases, MG</p>
+    <div className="calendario-letivo space-y-5">
+      {/* Cabeçalho no padrão das telas do gestão */}
+      <div className="flex flex-wrap items-start gap-3">
+        <div>
+          <h2 className="font-display text-xl font-bold text-content-strong">Calendário letivo {ano}</h2>
+          <p className="text-su-sm text-content-muted">Feriados, recessos, férias, avaliações e marcos do ano · K/T = só Kids e Teens · A = só Adults</p>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-su-sm border border-strong bg-surface-card p-0.5" role="group" aria-label="Visualização">
+            {VISOES.map((v) => (
+              <button key={v.id} type="button" aria-pressed={visao === v.id}
+                onClick={() => { setVisao(v.id); setDiaEscolhido(null); }}
+                className={`rounded-su-xs px-4 py-1.5 text-su-sm font-semibold transition-colors ${visao === v.id ? 'bg-accent text-white' : 'text-content-body hover:bg-gr-50'}`}>
+                {v.rotulo}
+              </button>
+            ))}
           </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => { setAno(ano - 1); setDiaEscolhido(null); }} aria-label="Ano anterior" className="cl-ano-btn"><ChevronLeft size={20} /></button>
-            <span className="cl-ano font-display font-extrabold">{ano}</span>
-            <button type="button" onClick={() => { setAno(ano + 1); setDiaEscolhido(null); }} aria-label="Próximo ano" className="cl-ano-btn"><ChevronRight size={20} /></button>
+          <div className="inline-flex items-center gap-1">
+            <button type="button" onClick={() => { setAno(ano - 1); setDiaEscolhido(null); }} aria-label="Ano anterior"
+              className="rounded-su-sm border border-strong bg-surface-card p-2 text-content-body hover:bg-gr-50"><ChevronLeft size={16} /></button>
+            <span className="min-w-[3.5rem] text-center font-display text-su-base font-bold text-content-strong">{ano}</span>
+            <button type="button" onClick={() => { setAno(ano + 1); setDiaEscolhido(null); }} aria-label="Próximo ano"
+              className="rounded-su-sm border border-strong bg-surface-card p-2 text-content-body hover:bg-gr-50"><ChevronRight size={16} /></button>
           </div>
         </div>
-      </section>
+      </div>
 
       {!loading && !dados && SEMENTES[ano] && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-su-md border border-subtle bg-warning-bg px-4 py-3">
-          <p className="text-su-sm text-warning-fg">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-su-md border border-subtle bg-surface-card px-4 py-3 shadow-card">
+          <p className="text-su-sm text-content-body">
             O calendário de {ano} ainda não está gravado no gestão. Enquanto não estiver, a previsão de aulas das turmas, a agenda dos professores e o LMS não enxergam os recessos de {ano}.
           </p>
           <button type="button" onClick={gravarSemente} disabled={gravando}
@@ -138,17 +150,6 @@ export default function Calendar() {
         </div>
       )}
 
-      {/* Visão + meses */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="cl-segmentos" role="group" aria-label="Visualização">
-          {VISOES.map((v) => (
-            <button key={v.id} type="button" aria-pressed={visao === v.id}
-              onClick={() => { setVisao(v.id); setDiaEscolhido(null); }}>{v.rotulo}</button>
-          ))}
-        </div>
-        <span className="text-su-sm text-content-muted">K/T = só Kids e Teens · A = só Adults. Clique num dia para ver o que acontece nele.</span>
-      </div>
-
       {visao === 'ano' && !loading && (
         <AnoInteiro ano={ano} itens={itens} abrirMes={(m) => { setVisao('mes'); irMes(m); }} />
       )}
@@ -162,13 +163,13 @@ export default function Calendar() {
       </nav>
 
       {/* Mês */}
-      <section className="rounded-su-lg border border-subtle bg-surface-card p-6 shadow-card">
+      <Card>
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="cl-numero font-display">{pad(mes + 1)}</div>
             <div>
               <p className="font-display text-su-sm font-bold text-accent">{mes < 7 ? 'Primeiro semestre' : 'Segundo semestre'}</p>
-              <h3 className="font-display text-su-h2 font-extrabold leading-su-tight tracking-su-tight text-content-strong">
+              <h3 className="font-display text-lg font-bold text-content-strong">
                 {MESES[mes]} <span className="font-normal text-content-muted">{ano}</span>
               </h3>
             </div>
@@ -256,7 +257,7 @@ export default function Calendar() {
           </div>
         )}
 
-      </section>
+      </Card>
       </>
       )}
       <p className="flex items-center gap-2 text-su-xs text-content-muted">
@@ -273,9 +274,9 @@ function AnoInteiro({ ano, itens, abrirMes }) {
     return ORDEM_TIPOS.find((t) => todos.some((i) => i.tipo === t)) || null;
   };
   return (
-    <section className="rounded-su-lg border border-subtle bg-surface-card p-6 shadow-card">
+    <Card>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-display text-su-h2 font-extrabold leading-su-tight tracking-su-tight text-content-strong">{ano} inteiro</h3>
+        <h3 className="font-display text-lg font-bold text-content-strong">{ano} inteiro</h3>
         <div className="cl-legenda !mt-0">
           {ORDEM_TIPOS.map((t) => <span key={t} className={`cl-${t}`}><i />{TIPOS_CALENDARIO[t]}</span>)}
         </div>
@@ -321,6 +322,6 @@ function AnoInteiro({ ano, itens, abrirMes }) {
           );
         })}
       </div>
-    </section>
+    </Card>
   );
 }
